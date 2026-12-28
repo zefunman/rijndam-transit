@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Plan a trip, see the next departures and check the service on the metro, trams, regional rail and airport shuttle.">
+  <title>Rijndam Transit</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/home.css">
+</head>
+<body data-page="home">
+  <main class="home">
+    <h1 class="sr-only">Rijndam Transit: trips, departures and service status</h1>
+    <div class="home-grid">
+      <section class="card" aria-labelledby="h-plan">
+        <h2 id="h-plan">Plan a trip</h2>
+        <form id="planner" action="plan.html" novalidate>
+          <div class="trip-ends">
+            <div class="field">
+              <label for="from">From</label>
+              <input id="from" type="text" placeholder="Station or stop" aria-describedby="plan-error">
+            </div>
+            <button class="btn swap" id="swap" type="button" aria-label="Swap from and to" title="Swap from and to">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="field">
+              <label for="to">To</label>
+              <input id="to" type="text" placeholder="Station or stop" aria-describedby="plan-error">
+            </div>
+          </div>
+          <div class="tabs" id="when" role="group" aria-label="When do you want to travel">
+            <button type="button" data-by="now" aria-pressed="true">Leave now</button>
+            <button type="button" data-by="depart" aria-pressed="false">Depart at</button>
+            <button type="button" data-by="arrive" aria-pressed="false">Arrive by</button>
+          </div>
+          <div id="when-fields" hidden>
+            <div class="when-row">
+              <div class="field">
+                <label for="day">Date</label>
+                <input id="day" type="date" aria-describedby="when-hint">
+              </div>
+              <div class="field" role="group" aria-labelledby="time-label">
+                <span class="field-label" id="time-label">Time</span>
+                <div class="time-pick">
+                  <select id="hour" aria-label="Hour"></select>
+                  <span aria-hidden="true">:</span>
+                  <select id="minute" aria-label="Minutes"></select>
+                </div>
+              </div>
+            </div>
+            <p class="small muted" id="when-hint"></p>
+          </div>
+          <p class="plan-error" id="plan-error" role="alert"></p>
+          <button class="btn primary" type="submit">Plan trip</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="h-alerts">
+        <h2 id="h-alerts">Service now</h2>
+        <div id="alerts"></div>
+        <p class="sr-only" id="alerts-live" role="status"></p>
+        <p class="card-foot"><a href="alerts.html" id="alerts-more">All service notices</a> <span class="small muted">Delays and notices are simulated.</span></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-dep">
+        <div class="dep-head">
+          <h2 id="h-dep">Next departures</h2>
+          <div class="field">
+            <label for="dep-station">Station</label>
+            <input id="dep-station" type="text">
+          </div>
+        </div>
+        <p class="small muted" id="dep-note" hidden></p>
+        <div id="departures"></div>
+        <p class="card-foot"><a id="dep-more" href="stations.html">All departures</a></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-lines">
+        <h2 id="h-lines">Line status</h2>
+        <div id="lines"></div>
+      </section>
+
+      <section class="card span-all" aria-labelledby="h-works">
+        <h2 id="h-works">Planned works</h2>
+        <div id="works"></div>
+        <p class="card-foot"><a href="works.html">All planned works</a></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-now">
+        <h2 id="h-now">Network now</h2>
+        <dl class="network-now" id="network-now"></dl>
+        <p class="card-foot"><a href="maps.html#live">See every train on the live map</a></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-links">
+        <h2 id="h-links">Maps, timetables and travel info</h2>
+        <ul class="quick-links">
+          <li><a href="maps.html">Network maps</a><span class="small muted">Metro, tram and regional rail</span></li>
+          <li><a href="timetables.html">Timetables</a><span class="small muted">As a PDF for each line</span><span class="pdf-links" id="pdf-links"></span></li>
+          <li><a href="info.html">Travel info</a><span class="small muted">Tickets, fares and help on the way</span></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <script src="data/network.js"></script>
+  <script src="data/timetable.js"></script>
+  <script src="data/network-weekend.js"></script>
+  <script src="data/timetable-weekend.js"></script>
+  <script src="data/notices.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+/* Travel info */
+.info-layout { display: grid; gap: var(--s5) var(--s7); grid-template-columns: minmax(0, 1fr); align-items: start; }
+.contents ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s4); border-block: 1px solid #cfd5df; padding-block: var(--s2); }
+.contents a { display: block; padding: 8px 0; font-size: .95rem; }
+@media (min-width: 900px) {
+  .info-layout { grid-template-columns: 210px minmax(0, 1fr); }
+  .contents { position: sticky; top: 132px; }
+  .contents ul { grid-template-columns: 1fr; border: 0; border-left: 2px solid #cfd5df; padding: 0; }
+  .contents a { color: var(--ink-2); text-decoration: none; padding: 7px 0 7px 14px; margin-left: -2px; border-left: 3px solid transparent; }
+  .contents a:hover { color: var(--ink); text-decoration: underline; }
+  .contents a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+}
+.sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s7); min-width: 0; max-width: 820px; }
+.sections section { scroll-margin-top: 156px; min-width: 0; }
+.sections h2 { font-size: 1.5rem; }
+.sections h3 { margin-top: var(--s5); }
+.sections section > :last-child { margin-bottom: 0; }
+
+.table-card { padding: var(--s2) var(--s4); margin-bottom: var(--s4); }
+tbody tr:last-child th { border-bottom: 0; }
+.fares tbody th { font-size: 1rem; color: var(--ink); }
+.fares tbody th span { display: block; font-weight: 400; font-size: .875rem; color: var(--ink-2); }
+.price, .time { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.price { font-weight: 600; font-size: 1.05rem; }
+.networks td:first-child { white-space: nowrap; font-weight: 600; }
+@media (min-width: 641px) { .networks .badges { flex-wrap: nowrap; } }
+.networks .mode-icon { margin-right: var(--s2); }
+.hours td { white-space: nowrap; }
+.hours td.time { font-weight: 600; }
+.hours tbody tr.second td { border-top: 0; padding-top: 0; }
+.hours tbody tr.first td { border-bottom: 0; }
+.often { white-space: nowrap; } td.often { color: var(--ink-2); font-size: .9rem; }
+.plain { margin: 0 0 var(--s4); padding-left: 1.2em; max-width: 70ch; } .plain li { margin-bottom: 6px; }
+.hubs { list-style: none; margin: 0 0 var(--s4); padding: 0; }
+.hubs li { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 4px var(--s4); align-items: center; padding: 8px 0; border-bottom: 1px solid #d9dee6; }
+.steps { margin: 0 0 var(--s4); padding-left: 1.4em; max-width: 70ch; } .steps li { margin-bottom: 8px; }
+.questions { border-top: 1px solid #cfd5df; }
+.questions details { border-bottom: 1px solid #cfd5df; }
+.questions summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.questions summary:hover { color: var(--link); }
+.questions p { padding-left: 1.1em; }
+
+@media (max-width: 640px) {
+  .hubs li { grid-template-columns: 1fr; }
+  .table-card { padding: var(--s1) var(--s2); }
+  th, td { padding-inline: 6px; }
+  /* first and last trains: one block for each direction, no scrolling */
+  .hours thead { display: none; }
+  .hours, .hours tbody { display: block; }
+  .hours tr { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto auto; gap: 2px var(--s2); padding: 10px 4px; border-bottom: 1px solid var(--line-soft); }
+  .hours tr.first { border-bottom: 0; padding-bottom: 2px; } .hours tr.second { padding-top: 2px; }
+  .hours tr:last-child { border-bottom: 0; }
+  .hours td, .hours tbody tr.second td { border: 0; padding: 0; white-space: normal; }
+  .hours td.from { grid-column: 2; font-size: .9rem; } .hours td.to { grid-column: 2; grid-row: 2; font-size: .9rem; }
+  .hours td.to::before { content: "to "; color: var(--ink-2); }
+  .hours td.time { grid-column: 3 / -1; font-size: .9rem; } .hours td.time::before { content: attr(data-label) " "; font-weight: 400; color: var(--ink-2); }
+  .hours td.last { grid-row: 2; }
+  .hours td.often { grid-column: 2 / -1; font-size: .85rem; } .hours td.often::before { content: attr(data-label) ": "; }
+  .hours tr.first .often { display: none; }
+  .networks thead { display: none; } .networks, .networks tbody { display: block; }
+  .networks tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--s3); padding: 10px 4px; border-bottom: 1px solid var(--line-soft); } .networks tr:last-child { border-bottom: 0; }
+  .networks td { border: 0; padding: 0; } .networks td:last-child { flex-basis: 100%; font-size: .95rem; }
+}

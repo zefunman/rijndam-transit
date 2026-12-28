@@ -1,0 +1,60 @@
+/* Timetables: list of lines */
+.tt-group + .tt-group { margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--line-soft); }
+.tt-group h2 { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+.tt-list { list-style: none; margin: 0; padding: 0; }
+.tt-list li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: var(--s3); padding: 10px 0; }
+.tt-list li + li { border-top: 1px solid var(--line-soft); }
+.tt-route { display: grid; line-height: 1.35; }
+.tt-links { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.tt-foot { margin-top: var(--s4); }
+
+/* One line */
+.tt-lines { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s4); }
+.tt-lines > a:first-child { margin-right: var(--s2); }
+.tt-lines .badge-link { padding: 4px 2px 5px; border-bottom: 3px solid transparent; }
+.tt-lines .badge-link:hover { border-color: #aeb6c4; }
+.tt-lines .badge-link[aria-current] { border-color: var(--ink); }
+.tt-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
+.tt-title { display: flex; align-items: center; gap: var(--s4); }
+.tt-title h1 { margin: 0; font-size: 1.6rem; }
+.tt-title p { margin: 2px 0 0; }
+.tt-card { padding: var(--s4); min-width: 0; }
+.tt-controls { display: flex; justify-content: space-between; align-items: center; gap: var(--s3) var(--s4); flex-wrap: wrap; }
+.tt-jump { display: flex; align-items: center; gap: var(--s2); }
+.tt-jump input#tt-time { width: 84px; }
+.tt-jump select { width: 210px; }
+.tt-status { margin: var(--s3) 0; max-width: none; }
+
+.tt-scroll { position: relative; overflow: auto; max-height: max(340px, calc(100vh - 210px)); border: 1px solid var(--line-soft); border-radius: var(--r-s); overscroll-behavior-x: contain; }
+.tt-table { width: auto; border-collapse: separate; border-spacing: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.tt-table th, .tt-table td { padding: 0 7px; height: 29px; border: 0; white-space: nowrap; background: #fff; }
+.tt-table td { text-align: center; min-width: 52px; }
+.tt-table tbody tr:nth-child(odd) > * { background: #f1f4f8; }
+.tt-table thead th { position: sticky; top: 0; z-index: 2; height: 40px; vertical-align: bottom; padding-bottom: 5px; text-align: center; font-weight: 400; border-bottom: 1px solid #c3cad6; line-height: 1.2; }
+.tt-table tr > th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; min-width: 176px; border-right: 1px solid #c3cad6; font-size: .9rem; font-weight: 400; }
+.tt-table thead th:first-child { z-index: 3; font-size: .82rem; }
+.tt-table tbody th a { color: var(--ink); text-decoration: none; }
+.tt-table tbody th a:hover { color: var(--link); text-decoration: underline; }
+.tt-table tbody th.is-end { font-weight: 700; }
+.tt-table tbody th small { display: block; color: var(--ink-2); line-height: 1.1; padding-bottom: 4px; }
+.tt-table .is-last { font-weight: 700; }
+.tt-table .is-pass { color: var(--ink-2); }
+.tt-tag { display: block; font-size: .72rem; font-weight: 700; min-height: 1.2em; }
+.tt-table tbody tr > td.is-mark { background: #d9e4fb; }
+.tt-table thead th.is-mark { background: var(--ink); color: #fff; }
+.tt-key { list-style: none; display: flex; flex-wrap: wrap; gap: 4px var(--s5); margin: var(--s3) 0 0; padding: 0; }
+
+@media (max-width: 760px) {
+  .tt-list li { grid-template-columns: 82px minmax(0, 1fr); }
+  .tt-links { grid-column: 1 / -1; }
+  .tt-controls .tabs { width: 100%; flex-direction: column; }
+  .tt-controls .tabs button { white-space: normal; text-align: left; }
+  .tt-jump { display: grid; grid-template-columns: auto 1fr auto auto; width: 100%; }
+  .tt-jump input#tt-time { width: 100%; }
+  .tt-jump label[for=tt-at] { grid-row: 2; }
+  .tt-jump select { grid-row: 2; grid-column: 2 / -1; width: 100%; }
+  .tt-table tr > th:first-child { min-width: 0; width: 118px; max-width: 118px; white-space: normal; line-height: 1.15; font-size: .82rem; }
+  .tt-table td { min-width: 47px; padding: 0 4px; }
+  .tt-table th, .tt-table td { height: 34px; }
+}
+@media print { .tt-controls, .tt-lines { display: none; } .tt-scroll { max-height: none; overflow: visible; } }

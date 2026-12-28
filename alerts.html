@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service status - Rijndam Transit</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/alerts.css">
+</head>
+<body data-page="alerts">
+  <main>
+    <div class="page-head">
+      <h1>Service status</h1>
+      <div class="status-line">
+        <p class="overall" id="overall" role="status"></p>
+        <p class="muted small updated">Updated at <time id="updated"></time></p>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="tabs" id="modes" role="group" aria-label="Network"></div>
+      <div class="line-filter" id="lines" role="group" aria-label="Line"></div>
+    </div>
+    <p class="note" id="message" role="status" hidden></p>
+
+    <div class="status-layout">
+      <section class="board" aria-labelledby="board-title">
+        <h2 id="board-title">Lines now</h2>
+        <div class="card" id="board"></div>
+      </section>
+
+      <div class="status-details">
+        <section aria-labelledby="now-title">
+          <h2 id="now-title">Disruptions now</h2>
+          <div class="items" id="now"></div>
+        </section>
+        <section aria-labelledby="works-title" id="works-section">
+          <h2 id="works-title">Planned works today</h2>
+          <div class="items" id="works"></div>
+          <p class="more"><a href="works.html">All planned works</a></p>
+        </section>
+        <section aria-labelledby="notices-title">
+          <h2 id="notices-title">Notices</h2>
+          <div class="items" id="notices"></div>
+        </section>
+        <section aria-labelledby="earlier-title">
+          <h2 id="earlier-title">Earlier today</h2>
+          <div class="items" id="earlier"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="data/network.js"></script>
+  <script src="data/timetable.js"></script>
+  <script src="data/network-weekend.js"></script>
+  <script src="data/timetable-weekend.js"></script>
+  <script src="data/notices.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/alerts.js"></script>
+</body>
+</html>

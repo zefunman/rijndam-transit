@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maps - Rijndam Transit</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/maps.css">
+  <link rel="stylesheet" href="assets/css/live.css">
+</head>
+<body data-page="maps">
+  <main class="wide">
+    <h1>Maps</h1>
+    <p class="note" id="maps-note" role="status" hidden></p>
+    <div class="maps-top">
+      <div class="tabs" role="tablist" aria-label="Map" id="maps-tabs"></div>
+      <div class="maps-actions">
+        <div class="maps-zoom" role="group" aria-label="Zoom">
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+          <button type="button" id="zoom-all" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+        </div>
+        <button class="btn small" type="button" id="maps-print">Print</button>
+        <button class="btn small" type="button" id="maps-download">Download map</button>
+      </div>
+    </div>
+    <div class="maps-body" role="tabpanel" id="maps-panel">
+      <div class="maps-main">
+        <div class="maps-stage">
+          <div class="maps-view" id="maps-view" tabindex="0" role="region" aria-label="Map. Arrow keys move the map, plus and minus zoom."></div>
+          <p class="maps-hint" id="maps-hint" aria-hidden="true">Hold Ctrl and scroll to zoom</p>
+          <section class="maps-station" id="maps-station" aria-labelledby="maps-station-name" hidden></section>
+        </div>
+        <ul class="maps-key" id="maps-key" aria-label="Signs on the map"></ul>
+      </div>
+      <aside class="maps-legend" id="maps-legend" aria-label="Legend"></aside>
+    </div>
+
+    <section class="live" id="live" aria-labelledby="live-title">
+      <div class="live-head">
+        <h2 id="live-title">Live map</h2>
+        <p class="muted"><span id="live-count"></span> <time id="live-time"></time></p>
+      </div>
+      <p class="note" id="live-note" hidden></p>
+
+      <div class="live-controls">
+        <div class="tabs" id="live-maps" role="group" aria-label="Network"></div>
+        <div class="line-chips" id="live-lines" role="group" aria-label="Show one line"></div>
+      </div>
+
+      <div class="live-stage" id="live-stage">
+        <section class="live-map" aria-label="Map">
+          <p class="map-message" id="map-message" hidden></p>
+          <div class="map-view" id="map-view" tabindex="0" role="group" aria-label="Map with moving trains. Arrow keys move it, plus and minus zoom, 0 shows all of it.">
+            <div class="map-base" id="map-base"></div>
+          </div>
+          <div class="map-hint" id="map-hint" aria-hidden="true"></div>
+          <div class="map-bar">
+            <ul class="map-legend" id="map-legend" aria-label="Legend"></ul>
+            <div class="map-buttons">
+            <button type="button" id="live-zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button type="button" id="live-zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <button type="button" id="live-zoom-reset" aria-label="Show the whole map" title="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></svg></button>
+            <button type="button" id="live-zoom-full" aria-label="Full screen" title="Full screen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+            </div>
+          </div>
+        </section>
+        <aside class="live-panel" id="live-panel" aria-label="Details"></aside>
+      </div>
+      <p class="muted small live-foot">Train positions and delays are simulated.</p>
+      <p class="sr-only" id="live-say" role="status"></p>
+    </section>
+  </main>
+  <div class="maps-paper" id="maps-paper" aria-hidden="true"></div>
+  <script src="data/network.js"></script>
+  <script src="data/timetable.js"></script>
+  <script src="data/network-weekend.js"></script>
+  <script src="data/timetable-weekend.js"></script>
+  <script src="data/notices.js"></script>
+  <script src="data/access.js"></script>
+  <script src="data/system-map.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/map.js"></script>
+  <script src="assets/js/maps.js"></script>
+  <script src="assets/js/live.js"></script>
+</body>
+</html>

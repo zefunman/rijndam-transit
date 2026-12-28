@@ -1,0 +1,55 @@
+/* All stations */
+.st-search { max-width: 460px; }
+#st-saved { margin-bottom: var(--s5); }
+.st-bar { margin-bottom: var(--s3); } .st-bar h2 { margin: 0; }
+.st-list { list-style: none; margin: 0; padding: 0; }
+.st-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.st-list a { color: var(--ink); text-decoration: none; min-width: 0; } .st-list a:hover { text-decoration: underline; }
+.st-list .badges { justify-content: flex-end; flex: none; max-width: 60%; } .st-list .badge { font-size: .74rem; }
+.st-az { columns: 330px; column-gap: var(--s6); }
+.st-az section { padding-bottom: var(--s4); } .st-az h3 { break-after: avoid; margin: 0; padding-bottom: 2px; border-bottom: 2px solid var(--ink); font-size: 1rem; } .st-az li { break-inside: avoid; }
+#st-saved ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); column-gap: var(--s6); } #st-saved li a { margin-right: auto; }
+.st-remove { background: none; border: 0; font: inherit; font-size: .88rem; color: var(--link); text-decoration: underline; cursor: pointer; padding: 6px 0; }
+
+/* One station */
+.st-crumb { margin-bottom: var(--s2); font-size: .92rem; }
+.st-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); } .st-head h1 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.st-chair { display: inline-flex; color: var(--ink); } .st-chair svg { display: block; fill: currentColor; }
+.st-rail { margin: 2px 0 0; }
+.st-nets { display: flex; flex-wrap: wrap; gap: 6px var(--s5); margin: var(--s3) 0 0; max-width: none; } .st-nets > span { display: inline-flex; align-items: center; gap: 7px; }
+.st-access { margin: var(--s2) 0 0; max-width: 42ch; }
+.st-star svg { fill: none; stroke: var(--ink); stroke-width: 1.6; } .st-star[aria-pressed=true] svg { fill: var(--ink); }
+.st-grid { display: grid; grid-template-columns: minmax(0, 1fr) 372px; grid-template-rows: auto 1fr auto; gap: var(--s5); align-items: start; }
+.st-side { grid-column: 2; grid-row: 1 / 4; display: grid; gap: var(--s5); min-width: 0; } .st-notices { display: grid; gap: var(--s3); } .st-notices:empty { display: none; }
+.st-park, .st-museum { grid-column: 1; }
+.st-museum p { margin: 0 0 var(--s3); }
+.st-park-list { margin: 0; padding-left: 1.2em; } .st-park-list ul { margin: 4px 0 0; padding-left: 1.2em; } .st-park-list > li + li { margin-top: 8px; }
+.st-notices h3 { font-size: 1rem; } .st-notices p { font-size: .92rem; margin: 0; }
+.st-board h3 { display: flex; align-items: center; gap: var(--s2); margin: var(--s4) 0 0; }
+.st-table { table-layout: fixed; }
+.st-table th, .st-table td { padding: 8px 8px 8px 0; }
+.st-table th:nth-child(1) { width: 108px; } .st-table th:nth-child(2) { width: 68px; } .st-table th:nth-child(4) { width: 56px; } .st-table th:nth-child(5) { width: 58px; } .st-table th:nth-child(6) { width: 88px; } .st-table th:nth-child(7) { width: 82px; text-align: right; }
+.st-table td { line-height: 1.3; } .st-table .st-in { text-align: right; font-weight: 600; padding-right: 0; } .st-table th:last-child { padding-right: 0; }
+.st-dest { font-weight: 600; } .st-status { font-size: .92rem; } .st-word { display: none; }
+#st-more { margin-top: var(--s4); } .st-none { margin: var(--s2) 0; }
+
+.st-near, .st-near ul { list-style: none; margin: 0; padding: 0; } .st-near > li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: var(--s2); padding: 8px 0; border-bottom: 1px solid var(--line-soft); } .st-near > li:last-child { border: 0; padding-bottom: 0; } .st-near ul li { line-height: 1.5; }
+.st-fl th, .st-fl td { vertical-align: top; padding: 8px 8px 8px 0; } .st-fl tbody th { font-size: .95rem; font-weight: 400; color: var(--ink); } .st-fl td .small { display: block; line-height: 1.3; } .st-fl tbody tr:last-child th { border: 0; }
+
+.st-day { margin-top: var(--s5); } .st-pick { display: flex; align-items: center; gap: var(--s3); } .st-pick label { white-space: nowrap; } .st-pick select { width: 300px; max-width: 100%; }
+.st-hours tr:nth-child(odd) > * { background: #f1f4f8; } .st-hours th, .st-hours td { border: 0; padding: 4px 10px; }
+.st-hours th { width: 48px; font-size: 1rem; font-weight: 700; color: var(--ink); vertical-align: top; padding-top: 6px; }
+.st-hours td { display: flex; flex-wrap: wrap; min-height: 34px; font-variant-numeric: tabular-nums; } .st-hours td > span[data-t] { width: 46px; padding: 1px 5px; border: 2px solid transparent; border-radius: 4px; } .st-hours sup { font-size: .7em; line-height: 0; margin-left: 1px; }
+.st-hours td > span.is-next[data-t] { border-color: var(--ink); background: #fff; font-weight: 700; }
+.st-key { margin: var(--s3) 0 0; max-width: none; }
+
+@media (max-width: 1020px) { .st-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .st-side { grid-column: 1; grid-row: auto; } }
+@media (max-width: 640px) {
+  .st-table, .st-table tbody { display: block; } .st-table thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden; }
+  .st-table tr { display: grid; grid-template-columns: 58px 54px minmax(0, 1fr) auto; gap: 1px var(--s2); padding: 10px 0; border-bottom: 1px solid var(--line-soft); align-items: baseline; } .st-table tr:last-child { border: 0; }
+  .st-table td { border: 0; padding: 0; } .st-word { display: inline; } .st-dash { display: none; }
+  .st-time { grid-area: 1 / 1 / 3 / 2; } .st-time .struck { display: block; } .st-line { grid-area: 1 / 2; } .st-dest { grid-area: 1 / 3; } .st-in { grid-area: 1 / 4; }
+  .st-track { grid-area: 2 / 2; font-size: .88rem; color: var(--ink-2); white-space: nowrap; } .st-train { grid-area: 2 / 3; font-size: .88rem; } .st-train .st-word { text-transform: capitalize; } .st-status { grid-area: 2 / 4; text-align: right; }
+  .st-pick { display: grid; gap: 5px; width: 100%; } .st-pick select { width: 100%; }
+  .st-hours td { padding-inline: 2px; } .st-hours th { width: 38px; padding-inline: 6px; } .st-hours td > span[data-t] { width: 40px; padding-inline: 3px; }
+}

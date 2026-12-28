@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan a trip - Rijndam Transit</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/plan.css">
+</head>
+<body data-page="plan">
+  <main>
+    <h1>Plan a trip</h1>
+    <div class="plan-layout">
+      <div class="plan-side">
+        <form class="card" id="planner" novalidate>
+          <div class="trip-ends">
+            <div class="field">
+              <label for="from">From</label>
+              <input id="from" type="text" placeholder="Station or stop" aria-describedby="plan-error">
+            </div>
+            <button class="btn swap" id="swap" type="button" aria-label="Swap from and to" title="Swap from and to">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 4v14m-4-4 4 4 4-4M16 20V6m-4 4 4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="field">
+              <label for="to">To</label>
+              <input id="to" type="text" placeholder="Station or stop" aria-describedby="plan-error">
+            </div>
+          </div>
+          <div class="tabs" id="when" role="group" aria-label="When do you want to travel">
+            <button type="button" data-by="now" aria-pressed="true">Leave now</button>
+            <button type="button" data-by="depart" aria-pressed="false">Depart at</button>
+            <button type="button" data-by="arrive" aria-pressed="false">Arrive by</button>
+          </div>
+          <div id="when-fields" class="when-row" hidden>
+            <div class="field">
+              <label for="day">Date</label>
+              <input id="day" type="date">
+            </div>
+            <div class="field">
+              <label for="time">Time</label>
+              <input id="time" type="time">
+            </div>
+          </div>
+          <p class="plan-error" id="plan-error" role="alert"></p>
+          <button class="btn primary" type="submit">Plan trip</button>
+        </form>
+      </div>
+      <div class="plan-main">
+        <p class="sr-only" id="say" role="status"></p>
+        <div id="result"></div>
+        <section class="card" id="pdf-box" aria-labelledby="h-pdf">
+          <h2 id="h-pdf">Timetables to download</h2>
+          <ul class="plain pdf-list" id="pdfs"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="data/network.js"></script>
+  <script src="data/timetable.js"></script>
+  <script src="data/network-weekend.js"></script>
+  <script src="data/timetable-weekend.js"></script>
+  <script src="data/notices.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/planner.js"></script>
+  <script src="assets/js/plan.js"></script>
+</body>
+</html>

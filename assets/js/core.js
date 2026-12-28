@@ -1,0 +1,279 @@
+/* Rijndam Transit: shared logic for every page. Loaded after data/network.js, data/timetable.js and data/notices.js.
+ *
+ * TIME. Everything runs on the computer's own clock. Times in the timetable are seconds after midnight of the
+ * "service day", which runs from 04:00 to 04:00: 00:30 at night is 88200 (24:30) of the day before.
+ * For testing, open a page with ?now=2027-01-05T08:15 - the clock then runs on from there, on every page, until
+ * it is reset from the bar at the top (or with ?now=reset).
+ *
+ * DELAYS are simulated: RT.incidents(day) makes up the same few disruptions for everyone from the date, and
+ * RT.delay(trip, sec) gives the delay of a train at a moment. Use these everywhere, so that pages agree.
+ */
+(function () {
+  "use strict";
+  const NET = window.RT_NETWORK, TT = window.RT_TIMETABLE;
+  const DAY = 86400, TURN = 4 * 3600, DWELL = 20;
+  const RT = (window.RT = { net: NET, lines: NET.lines, stations: NET.stations, modes: NET.modes, maps: NET.maps, info: NET.timetable });
+  /** Saturday and Sunday use the weekend timetable. The service day runs until 04:00, so Sunday night is still Sunday. */
+  RT.weekendDay = (key) => { const [y, m, d] = key.split("-").map(Number); const w = new Date(y, m - 1, d, 12).getDay(); return w === 0 || w === 6; };
+
+  /* ------------------------------------------------------------------ time */
+  const store = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
+  const asked = new URLSearchParams(location.search).get("now");
+  if (asked === "reset") store.set("rt-offset", null);
+  else if (asked && !isNaN(new Date(asked))) store.set("rt-offset", String(new Date(asked) - Date.now()));
+  let offset = Number(store.get("rt-offset") || 0);
+  RT.now = () => new Date(Date.now() + offset);
+  RT.isTestClock = () => offset !== 0;
+  RT.resetClock = () => { store.set("rt-offset", null); offset = 0; const u = new URL(location.href); u.searchParams.delete("now"); location.href = u.href; };
+
+  const pad = (n) => String(n).padStart(2, "0");
+  RT.dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  /** The moment on the service day: {day: "YYYY-MM-DD", sec, date}. */
+  RT.at = (date) => {
+    let sec = date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds() + date.getMilliseconds() / 1000;
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    if (sec < TURN) { sec += DAY; d.setDate(d.getDate() - 1); }
+    return { day: RT.dateKey(d), sec, date };
+  };
+  RT.clock = () => RT.at(RT.now());
+  RT.addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); return RT.dateKey(new Date(y, m - 1, d + n)); };
+  /** 88200 -> "00:30" */
+  RT.hm = (sec) => { const s = Math.floor(((sec % DAY) + DAY) % DAY); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}`; };
+  /** 4500 -> "1 h 15 min" */
+  RT.duration = (sec) => { const m = Math.max(0, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`; };
+  RT.longDate = (key) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); };
+  /** A note for the day, or null. */
+  /** Calls fn now and then every ms, and when the tab becomes visible again. */
+  RT.every = (ms, fn) => { fn(); const id = setInterval(() => { if (!document.hidden) fn(); }, ms); document.addEventListener("visibilitychange", () => { if (!document.hidden) fn(); }); return () => clearInterval(id); };
+
+  /* ------------------------------------------------------------------ trips */
+  /** A trip: {id, no (train number), line, route, start, end, origin, dest, stops: [{loc, arr, dep, calls, track}]}.
+   *  Stops with calls === false are passed without stopping. Times are scheduled seconds of the service day. */
+  const readTrips = (tt) => tt.trips.map(([no, p, start], i) => {
+    const pat = tt.patterns[p], last = pat.stops.length - 1;
+    const stops = pat.stops.map(([loc, off, calls, track], k) => ({ loc, dep: start + off, arr: start + off - (calls && k > 0 && k < last ? DWELL : 0), calls: !!calls, track: track || null }));
+    const calls = stops.filter((s) => s.calls);
+    return { id: i, no, line: pat.line, route: pat.route, start, end: stops[last].arr, origin: calls[0].loc, dest: calls[calls.length - 1].loc, stops };
+  });
+  let byStation = {};
+  const indexStations = (trips) => {
+    const out = {};
+    for (const t of trips) t.stops.forEach((s, k) => { if (s.calls) (out[s.loc] = out[s.loc] || []).push({ trip: t, k, stop: s }); });
+    for (const k in out) out[k].sort((a, b) => a.stop.dep - b.stop.dep);
+    return out;
+  };
+  /** Use the weekday or the weekend timetable. Live pages follow today; the planner asks for the day of the trip. */
+  RT.applyTimetable = (kind) => {
+    const weekend = kind === "weekend" && window.RT_TIMETABLE_WEEKEND && window.RT_NETWORK_WEEKEND;
+    const net = weekend ? window.RT_NETWORK_WEEKEND : NET, tt = weekend ? window.RT_TIMETABLE_WEEKEND : TT;
+    RT.net = net; RT.lines = net.lines; RT.stations = net.stations; RT.modes = net.modes; RT.info = net.timetable;
+    RT.maps = net.maps;
+    if (NET.maps && NET.maps.system) {
+      const system = weekend ? JSON.parse(JSON.stringify(NET.maps.system)) : NET.maps.system;
+      RT.maps = { ...net.maps, system };
+    }
+    RT.trips = readTrips(tt);
+    byStation = indexStations(RT.trips);
+    RT.timetableKind = weekend ? "weekend" : "weekday";
+    if (RT.service && RT.service.reset) RT.service.reset();
+  };
+  RT.applyDay = (day) => RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
+  RT.applyDay(RT.clock().day);
+
+  /** Departures from a station: [{trip, line, dest, k, track, sched, expected, delay, day}] in order of expected time.
+   *  options: day, sec (default now), limit (default 10), line, mode, dest (loc), horizon in seconds (default 3 h).
+   *  Runs on into the first trains of the next service day. sched and expected are relative to `day`. */
+  RT.departures = (loc, options = {}) => {
+    const c = RT.clock(), day = options.day || c.day, sec = options.sec ?? c.sec, until = sec + (options.horizon ?? 3 * 3600), out = [];
+    const live = day === c.day;
+    for (const shift of [0, DAY]) for (const e of byStation[loc] || []) {
+      if (e.k === e.trip.stops.length - 1 || e.trip.dest === loc) continue;
+      const sched = e.stop.dep + shift;
+      if (sched < sec - 1800 || sched > until) continue;
+      if (options.line && e.trip.line !== options.line) continue;
+      if (options.mode && RT.lines[e.trip.line].mode !== options.mode) continue;
+      if (options.dest && e.trip.dest !== options.dest) continue;
+      const delay = live && !shift ? RT.delay(e.trip, c.sec) : 0;
+      if (sched + delay < sec) continue;
+      out.push({ trip: e.trip, line: e.trip.line, dest: e.trip.dest, k: e.k, track: e.stop.track, sched, expected: sched + delay, delay, day });
+    }
+    return out.sort((a, b) => a.expected - b.expected).slice(0, options.limit ?? 10);
+  };
+
+  /** Where every train is: [{trip, line, delay, a, b, frac, stopped, next, eta}]. The train is between stops a and b
+   *  (location codes) at fraction frac; when stopped is true it stands at a. next is its next calling stop, eta when. */
+  RT.positions = (sec = RT.clock().sec) => {
+    const out = [];
+    for (const t of RT.trips) {
+      if (t.start > sec + 60 || t.end < sec - 3600) continue;
+      const delay = RT.delay(t, sec), at = sec - delay;
+      if (at < t.start - 30 || at > t.end + 20) continue;
+      let i = 0;
+      while (i < t.stops.length - 1 && t.stops[i + 1].arr <= at) i++;
+      const s = t.stops[i], n = t.stops[i + 1];
+      const stopped = !n || at <= s.dep, k = stopped ? i : i + 1;
+      const next = t.stops.slice(k).find((q) => q.calls && (q.dep > at || q === t.stops[t.stops.length - 1])) || t.stops[t.stops.length - 1];
+      out.push({ trip: t, line: t.line, delay, a: s.loc, b: n ? n.loc : s.loc, frac: stopped || !n ? 0 : Math.min(1, (at - s.dep) / Math.max(1, n.arr - s.dep)), stopped, next, eta: next.arr + delay });
+    }
+    return out;
+  };
+
+  /* ------------------------------------------------------------------ simulated delays */
+  const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  RT.simulatesDelays = () => { try { return localStorage.getItem("rt-delays") !== "off"; } catch { return true; } };
+  RT.setSimulatesDelays = (on) => { try { localStorage.setItem("rt-delays", on ? "on" : "off"); } catch { /* private mode */ } };
+  const CAUSES = {
+    metro: ["signal failure", "train door fault", "points failure", "obstruction on the track", "medical emergency"],
+    tram: ["road traffic on the tracks", "badly parked vehicle", "tram fault", "collision with a car"],
+    rail: ["signal failure", "broken-down train", "level crossing fault"],
+    shuttle: ["signal failure", "train door fault", "points failure"],
+  };
+  const made = {};
+  /** All simulated incidents of a service day, also those still to come: only show those from RT.alerts(). */
+  RT.incidents = (day) => {
+    if (made[day]) return made[day];
+    const rnd = random(hash("rijndam" + day)), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], codes = Object.keys(RT.lines);
+    for (let i = 0, n = 5 + Math.floor(rnd() * 3); i < n; i++) {
+      const line = pick(codes), l = RT.lines[line], from = Math.round((6.5 + rnd() * 16.5) * 60) * 60, minutes = 3 + Math.floor(rnd() * 7);
+      const loc = pick(l.stations.filter((s) => !(l.weekendOnly || []).includes(s))), cause = pick(CAUSES[l.mode]);
+      if (list.some((x) => x.lines[0] === line && Math.abs(x.from - from) < 5400)) continue;
+      if (!(byStation[loc] || []).some((e) => e.trip.line === line && e.stop.dep >= from && e.stop.dep <= from + 1200)) continue; // no trains there at that time
+      list.push({ id: `sim-${day}-${i}`, simulated: true, type: "delay", severity: minutes >= 7 ? "major" : "minor", lines: [line], stations: [loc], from, to: from + (25 + Math.floor(rnd() * 45)) * 60, minutes,
+        title: `${line}: delays of about ${minutes} minutes`, cause: cause[0].toUpperCase() + cause.slice(1),
+        summary: `${cause[0].toUpperCase() + cause.slice(1)} near ${RT.stations[loc].name}. ${l.mode === "tram" ? "Trams" : "Trains"} on ${RT.lineName(line)} run about ${minutes} minutes late.` });
+    }
+    return (made[day] = list.sort((a, b) => a.from - b.from));
+  };
+  /** Delay in seconds of a trip at a moment of the current service day. It builds up and fades slowly, so trains never jump. */
+  RT.delay = (trip, sec) => {
+    if (!RT.simulatesDelays()) return 0;
+    const day = RT.clock().day;
+    let d = hash(day + trip.id) % 30;
+    for (const i of RT.incidents(day)) {
+      if (i.lines[0] !== trip.line || sec < i.from) continue;
+      const most = i.minutes * 60, grown = (t) => Math.min(most, (t - i.from) * 0.5);
+      d += sec <= i.to ? grown(sec) : Math.max(0, grown(i.to) - (sec - i.to) * 0.25);
+    }
+    return Math.round(d);
+  };
+  /** "On time", "3 min late" */
+  RT.delayText = (delay) => (delay < 60 ? "On time" : `${Math.floor(delay / 60)} min late`);
+
+  /* ------------------------------------------------------------------ notices */
+  const NOTES = window.RT_NOTICES || { alerts: [], works: [] };
+  const inDates = (n, day) => (!n.from || n.from <= day) && (!n.to || n.to >= day);
+  /** What is going on at this moment: simulated incidents, then alerts from data/notices.js. */
+  RT.alerts = () => {
+    const c = RT.clock();
+    const sim = RT.simulatesDelays() ? RT.incidents(c.day).filter((i) => i.from <= c.sec && c.sec <= i.to) : [];
+    return [...sim, ...NOTES.alerts.filter((n) => inDates(n, c.day))];
+  };
+  /** Planned works from data/notices.js: {current: [...], upcoming: [...], past: [...]} */
+  RT.works = () => {
+    const day = RT.clock().day, w = [...NOTES.works].sort((a, b) => (a.from < b.from ? -1 : 1));
+    return { current: w.filter((n) => inDates(n, day)), upcoming: w.filter((n) => n.from > day), past: w.filter((n) => n.to && n.to < day) };
+  };
+  /** "good" | "minor" | "major" for a line, now, with the alerts behind it. */
+  RT.lineStatus = (line) => {
+    const alerts = RT.alerts().filter((a) => a.lines.includes(line)), bad = alerts.filter((a) => a.severity === "major" || a.severity === "minor");
+    return { level: bad.some((a) => a.severity === "major") ? "major" : bad.length ? "minor" : "good", alerts };
+  };
+
+  /* ------------------------------------------------------------------ page parts */
+  RT.esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  /** RT.el("a.btn.primary", {href: "x"}, "text", node, ...) */
+  RT.el = (spec, attrs, ...kids) => {
+    const [tag, ...cls] = spec.split("."), e = document.createElement(tag || "div");
+    if (cls.length) e.className = cls.join(" ");
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined && v !== false) k.startsWith("on") ? e.addEventListener(k.slice(2), v) : k === "html" ? (e.innerHTML = v) : e.setAttribute(k, v === true ? "" : v);
+    e.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false));
+    return e;
+  };
+  /** What a line is called in a badge or a list, and in a sentence. */
+  RT.lineLabel = (line) => (line === "A" ? "Airport" : line);
+  RT.lineName = (line) => (line === "A" ? "the Airport Shuttle" : line);
+  /** HTML for a line badge; pass {link: true} to link to the line's page. */
+  RT.badge = (line, o = {}) => {
+    const l = RT.lines[line]; if (!l) return "";
+    const b = `<span class="badge${o.large ? " badge-large" : ""}" style="--line:${l.color};--on-line:${l.text}" title="${RT.esc(l.title)}">${RT.lineLabel(l.code)}</span>`;
+    return o.link ? `<a class="badge-link" href="lines.html?line=${l.code}">${b}</a>` : b;
+  };
+  /** Network logos, as on the maps in the PDFs. */
+  RT.modeIcon = (mode, size = 18) => {
+    const art = {
+      metro: `<svg viewBox="0 0 438 322" height="${size}" aria-hidden="true"><g transform="matrix(1 0 0 -1 0 322)"><path d="M47 105H400L358 0H86zM195 319H253L220 208zM124 242 161 103H88zM314 242 351 103H277z"/><path fill="#FFCC00" d="M63 322H195L220 212 253 322H385L438 104H350L314 240 278 104H160L124 240 89 104H0z"/></g></svg>`,
+      tram: `<svg viewBox="0 0 348 322" height="${size}" aria-hidden="true"><rect width="348" height="322" rx="48" fill="#D20000"/><path fill="#fff" d="M62 46H291V84H203V279H150V84H62z"/></svg>`,
+      rail: `<svg viewBox="0 0 100 100" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#FFFF00" stroke="#1c1c1c" stroke-width="2"/><text x="50" y="64" text-anchor="middle" style="font-family:var(--font)" font-weight="700" font-size="38" fill="#1c1c1c">SPR</text></svg>`,
+      shuttle: `<svg viewBox="0 0 100 100" height="${size}" aria-hidden="true"><rect width="100" height="100" rx="16" fill="#505050"/><path fill="#fff" fill-rule="evenodd" d="M34 16h32a12 12 0 0 1 12 12v34a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10V28a12 12 0 0 1 12-12zm-3 12v19h38V28zM35 55a4 4 0 1 0 .01 0zM65 55a4 4 0 1 0 .01 0z"/><path stroke="#fff" stroke-width="5" stroke-linecap="round" d="M16 85h68M34 74l-7 9M66 74l7 9"/></svg>`,
+    };
+    return `<span class="mode-icon" title="${RT.esc(RT.modes[mode])}">${art[mode]}</span>`;
+  };
+  RT.stationLink = (loc) => `<a href="stations.html?s=${loc}">${RT.esc(RT.stations[loc].name)}</a>`;
+  /** Stations whose name fits what was typed, best first. */
+  RT.findStations = (q, limit = 8) => {
+    const flat = (s) => s.normalize("NFD").replace(/[\u0300-\u036f']/g, "").toLowerCase().trim(), f = flat(q);
+    if (!f) return [];
+    return Object.values(RT.stations).map((s) => { const n = flat(s.name), r = s.railName ? flat(s.railName) : ""; return { s, r: n === f ? 0 : n.startsWith(f) ? 1 : n.split(/\s+/).some((w) => w.startsWith(f)) ? 2 : n.includes(f) || r.includes(f) ? 3 : 9 }; })
+      .filter((x) => x.r < 9).sort((a, b) => a.r - b.r || b.s.lines.length - a.s.lines.length || a.s.name.localeCompare(b.s.name)).slice(0, limit).map((x) => x.s);
+  };
+  /** Turns a text input into a station search box. onpick(station or null). Returns {value, set(loc)}. */
+  RT.stationPicker = (input, onpick) => {
+    const id = `picker-${Math.random().toString(36).slice(2, 8)}`, list = RT.el("ul.picker-list", { id, role: "listbox", hidden: true }), box = RT.el("div.picker");
+    input.replaceWith(box); box.append(input, list);
+    for (const [k, v] of Object.entries({ role: "combobox", autocomplete: "off", "aria-expanded": "false", "aria-controls": id, "aria-autocomplete": "list" })) input.setAttribute(k, v);
+    const api = { value: null, set(loc, quiet) { api.value = loc && RT.stations[loc] ? loc : null; input.value = api.value ? RT.stations[loc].name : ""; close(); if (!quiet && onpick) onpick(api.value ? RT.stations[loc] : null); } };
+    let hits = [], active = -1;
+    const close = () => { list.hidden = true; active = -1; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
+    const mark = () => [...list.children].forEach((li, i) => { li.setAttribute("aria-selected", String(i === active)); if (i === active) { input.setAttribute("aria-activedescendant", li.id); li.scrollIntoView({ block: "nearest" }); } });
+    const open = () => {
+      hits = RT.findStations(input.value); active = hits.length ? 0 : -1;
+      list.replaceChildren(...(hits.length ? hits.map((s, i) => RT.el("li", { id: `${id}-${i}`, role: "option", html: `<span>${RT.esc(s.name)}</span><span class="badges">${s.lines.map((l) => RT.badge(l)).join("")}</span>`, onmousedown: (e) => { e.preventDefault(); api.set(s.code); } })) : [RT.el("li.empty", {}, "No station found")]));
+      list.hidden = !input.value.trim(); input.setAttribute("aria-expanded", String(!list.hidden)); mark();
+    };
+    input.addEventListener("input", () => { if (api.value) { api.value = null; if (onpick) onpick(null); } open(); });
+    input.addEventListener("focus", () => input.select());
+    input.addEventListener("blur", () => { if (!api.value && hits.length && input.value.trim() && !list.hidden) api.set(hits[0].code); else close(); });
+    input.addEventListener("keydown", (e) => {
+      if (list.hidden) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % Math.max(1, hits.length); mark(); }
+      else if (e.key === "Enter" && hits[active]) { e.preventDefault(); api.set(hits[active].code); }
+      else if (e.key === "Escape") close();
+    });
+    return api;
+  };
+
+  const NAV = [["plan", "Plan a trip"], ["maps", "Maps"], ["lines", "Lines"], ["stations", "Stations"], ["timetables", "Timetables"], ["alerts", "Service status"], ["works", "Planned works"], ["info", "Travel info"]];
+  function frame() {
+    const page = document.body.dataset.page, main = document.querySelector("main");
+    if (main && !main.id) main.id = "main";
+    const nav = NAV.map(([k, name]) => `<li><a href="${k}.html"${k === page ? ' aria-current="page"' : ""}>${name}</a></li>`).join("");
+    document.body.prepend(RT.el("header.site-header", { html: `
+      <a class="skip" href="#main">Skip to content</a>
+      <div class="test-clock" hidden>Test clock in use. <button type="button">Back to local time</button></div>
+      <div class="bar wrap">
+        <a class="brand" href="index.html"${page === "home" ? ' aria-current="page"' : ""}><svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#FFCC00"/><path d="M8 27 15 13h5l-7 14zM18 27l7-14h7l-3.4 6.8L33 27h-5.4l-3-5.2L22 27z" fill="#10151f"/></svg><span>${RT.esc(NET.agency)}</span></a>
+        <a class="header-status" href="alerts.html"></a>
+        <time class="header-clock" title="Your computer's local time"></time>
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      </div>
+      <nav id="site-nav" aria-label="Main"><ul class="wrap">${nav}</ul></nav>` }));
+    document.body.append(RT.el("footer.site-footer", { html: `<div class="wrap">
+      <div><strong>${RT.esc(NET.agency)}</strong><p>A fictional transit agency, based on the Rijndam 2020 network for Metro Simulator (sim.bemined.nl). Delays, notices and fares are made up.</p></div>
+      <ul>${nav}</ul>
+      <div><label class="switch"><input type="checkbox" id="rt-delays"${RT.simulatesDelays() ? " checked" : ""}> Simulate delays</label></div></div>` }));
+    document.getElementById("rt-delays").addEventListener("change", (e) => { RT.setSimulatesDelays(e.target.checked); location.reload(); });
+    const header = document.querySelector(".site-header"), menu = header.querySelector(".menu-button"), test = header.querySelector(".test-clock");
+    menu.addEventListener("click", () => menu.setAttribute("aria-expanded", String(header.classList.toggle("open"))));
+    test.hidden = !RT.isTestClock(); test.querySelector("button").addEventListener("click", RT.resetClock);
+    RT.every(1000, () => { const n = RT.now(); header.querySelector(".header-clock").textContent = n.toLocaleTimeString("en-GB"); });
+    RT.every(15000, () => {
+      const bad = Object.keys(RT.lines).filter((l) => RT.lineStatus(l).level !== "good"), s = header.querySelector(".header-status");
+      const good = RT.positions().length ? "Good service" : "No trains at this hour";
+      s.className = `header-status ${bad.length ? "is-bad" : "is-good"}`;
+      s.innerHTML = bad.length ? `<span class="dot"></span><span class="long">Delays on</span> ${bad.slice(0, 3).map((l) => RT.badge(l)).join(" ")}${bad.length > 3 ? ` +${bad.length - 3}` : ""}` : `<span class="dot"></span><span class="long">${good}</span>`;
+      s.setAttribute("aria-label", `${bad.length ? `Delays on ${bad.map(RT.lineName).join(", ")}` : good}. See service status`);
+    });
+  }
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", frame) : frame();
+})();

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live map - Rijndam Transit</title>
+  <script>
+    // The live map is on the maps page now; old links keep working.
+    (function () {
+      var q = new URLSearchParams(location.search), names = { line: "live", map: "livemap" }, to = new URLSearchParams();
+      q.forEach(function (v, k) { to.set(names[k] || k, v); });
+      location.replace("maps.html" + (to.toString() ? "?" + to : "") + "#live");
+    })();
+  </script>
+</head>
+<body>
+  <p>The live map is now on the <a href="maps.html#live">maps page</a>.</p>
+</body>
+</html>

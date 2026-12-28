@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Planned works - Rijndam Transit</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/works.css">
+</head>
+<body data-page="works">
+  <main>
+    <div class="page-head">
+      <h1>Planned works</h1>
+      <p class="lead" id="overview"></p>
+    </div>
+
+    <div class="filters">
+      <div class="tabs" id="modes" role="group" aria-label="Network"></div>
+      <div class="line-filter" id="lines" role="group" aria-label="Line"></div>
+    </div>
+    <p class="note" id="message" role="status" hidden></p>
+    <div class="tabs view-switch" id="view" role="group" aria-label="View">
+      <button type="button" data-view="list" aria-pressed="true">List</button>
+      <button type="button" data-view="calendar" aria-pressed="false">Calendar</button>
+    </div>
+
+    <div class="works-layout" id="layout" data-view="list">
+      <div class="lists">
+        <section aria-labelledby="current-title">
+          <h2 id="current-title">Now</h2>
+          <div class="items" id="current"></div>
+        </section>
+        <section aria-labelledby="upcoming-title">
+          <h2 id="upcoming-title">Coming up</h2>
+          <div class="items" id="upcoming"></div>
+        </section>
+        <section aria-labelledby="past-title" id="past-section">
+          <h2 id="past-title">Finished</h2>
+          <div class="items" id="past"></div>
+        </section>
+        <p class="muted small">For delays right now, see <a href="alerts.html">service status</a>. All works on this website are made up.</p>
+      </div>
+
+      <section class="calendar card" aria-labelledby="month">
+        <div class="calendar-head">
+          <h2 id="month" aria-live="polite"></h2>
+          <div class="row">
+            <button type="button" class="btn small" id="previous" aria-label="Previous month"><span aria-hidden="true">&larr;</span></button>
+            <button type="button" class="btn small" id="next" aria-label="Next month"><span aria-hidden="true">&rarr;</span></button>
+          </div>
+        </div>
+        <div id="weeks"></div>
+        <ul class="legend" aria-label="Colours">
+          <li><span class="swatch closure"></span>No trains on a section</li>
+          <li><span class="swatch reduced"></span>Fewer trains</li>
+          <li><span class="swatch station"></span>Station works</li>
+          <li><span class="swatch night"></span>Night work, all trains run</li>
+        </ul>
+        <div class="months" id="months" role="group" aria-label="Months with works"></div>
+      </section>
+    </div>
+  </main>
+  <script src="data/network.js"></script>
+  <script src="data/timetable.js"></script>
+  <script src="data/network-weekend.js"></script>
+  <script src="data/timetable-weekend.js"></script>
+  <script src="data/notices.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/works.js"></script>
+</body>
+</html>

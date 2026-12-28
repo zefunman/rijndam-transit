@@ -1,0 +1,73 @@
+/* Live map, on the maps page: layout of the map and the panel beside it */
+.live { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--line-soft); scroll-margin-top: 110px; } .live-foot { margin: var(--s3) 0 0; }
+.live-head { display: flex; align-items: baseline; gap: var(--s2) var(--s4); flex-wrap: wrap; margin-bottom: var(--s3); }
+.live-head h2, .live-head p { margin: 0; max-width: none; }
+#live-note { margin-bottom: var(--s3); }
+.live-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin-bottom: var(--s3); }
+.line-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.line-chips button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 5px 11px; border: 1px solid #c3cad6; border-radius: 99px; background: var(--surface); color: var(--ink); font: 600 .92rem var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.line-chips button:hover { background: var(--sunken); }
+.line-chips button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+
+/* map and panel */
+.live-stage { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: var(--s4); height: clamp(440px, calc(100vh - 300px), 900px); }
+.live-stage:fullscreen { height: 100vh; padding: var(--s3); background: var(--page); }
+.live-map { position: relative; min-width: 0; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line-soft); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+.map-view { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.map-view.is-zoomed { touch-action: none; } .map-view.is-dragging { cursor: grabbing; }
+.map-view:focus-visible { outline-offset: -3px; border-radius: var(--r); }
+.map-base, .map-view .network-map, .map-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-base, .map-overlay { will-change: transform; } /* the trains repaint alone, without the map under them */
+.map-overlay { pointer-events: none; overflow: hidden; font-family: var(--font); }
+.map-view .map-name { font-size: var(--name, 7.5px); stroke-width: var(--name-edge, 2.4px); }
+.map-view.is-small .map-name:not(.is-named) { display: none; }
+
+.train { pointer-events: all; cursor: pointer; animation: train-in .4s; }
+.train.is-gone { opacity: 0; transition: opacity .4s; pointer-events: none; }
+@keyframes train-in { from { opacity: 0; } }
+.train-hit { fill: transparent; }
+.train-ring { fill: rgb(16 21 31 / .1); stroke: var(--ink); stroke-width: 2.5; display: none; } .train.is-chosen .train-ring { display: inline; }
+.train-late rect { fill: var(--major); stroke: #fff; stroke-width: 1.4; } .train-late text { fill: #fff; font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+
+.map-bar { display: flex; align-items: center; gap: var(--s3); padding: 6px 6px 6px var(--s3); border-top: 1px solid var(--line-soft); }
+.map-buttons { display: flex; gap: 6px; margin-left: auto; }
+.map-buttons button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid #c3cad6; border-radius: var(--r-s); background: #fff; color: var(--ink); cursor: pointer; } .map-buttons button:hover { background: var(--sunken); } .map-buttons button:disabled { opacity: .45; cursor: default; }
+.map-buttons svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s4); margin: 0; padding: 0; list-style: none; font-size: .82rem; line-height: 1.35; color: var(--ink-2); }
+.map-legend li { display: inline-flex; align-items: center; gap: 6px; } .map-legend svg { flex: none; }
+.map-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: var(--r-s); background: var(--ink); color: #fff; font-size: .92rem; opacity: 0; transition: opacity .2s; pointer-events: none; } .map-hint.is-on { opacity: .92; }
+.map-message { margin: 0; max-width: none; padding: var(--s3) var(--s4); background: var(--info-bg); border-bottom: 1px solid var(--line-soft); }
+
+.live-panel { min-height: 0; overflow-y: auto; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r); padding: var(--s4); box-shadow: var(--shadow); }
+.live-panel.is-trip { display: flex; flex-direction: column; } .is-trip > * { flex: none; } .is-trip > .stop-scroll { flex: 1 1 0; min-height: 120px; overflow-y: auto; border-block: 1px solid var(--line-soft); }
+.live-panel > :last-child { margin-bottom: 0; } .live-panel h2 { margin-bottom: var(--s2); } .live-panel h2:focus { outline: none; } .live-panel h3 { margin-top: var(--s4); }
+.panel-head { display: flex; align-items: flex-start; gap: var(--s3); margin-bottom: var(--s2); } .panel-head h2 { flex: 1; min-width: 0; margin: 0; padding-top: 2px; font-size: 1.25rem; overflow-wrap: anywhere; } .panel-head .badge { margin-top: 4px; }
+.panel-close { flex: none; width: 40px; height: 40px; margin: -6px -8px 0 0; display: grid; place-items: center; border: 0; border-radius: var(--r-s); background: none; color: var(--ink); cursor: pointer; } .panel-close:hover { background: var(--sunken); } .panel-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.panel-links { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s4); }
+.panel-list { list-style: none; margin: 0 0 var(--s3); padding: 0; } .panel-list > li { padding: 9px 0; border-bottom: 1px solid var(--line-soft); } .panel-list > li:last-child { border-bottom: 0; }
+.delay-item { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s3); align-items: start; } .delay-item p { margin: 0; }
+.first-item { display: grid; grid-template-columns: 4.2em 1fr auto; gap: var(--s3); align-items: baseline; }
+
+/* stops of a train */
+.stop-table th, .stop-table td { padding: 6px 4px; } .stop-table .t { text-align: right; width: 5em; } .stop-table td { border-bottom: 0; } .stop-table tr.is-past { color: var(--ink-3); } .stop-table tr.is-past a { color: var(--ink-3); } .stop-table tr.is-here { font-weight: 700; }
+.stop-table .is-past .late { color: inherit; font-weight: 400; }
+.stop-table td.stop, .stop-table th:first-child { position: relative; padding-left: 28px; }
+.stop-table td.stop::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 4px; background: var(--line); } .stop-table tr:first-child td.stop::before { top: 50%; } .stop-table tr:last-child td.stop::before { bottom: 50%; }
+.stop-table td.stop::after { content: ""; position: absolute; left: 5px; top: calc(50% - 6px); width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; } .stop-table .is-past td.stop::before { opacity: .4; } .stop-table .is-past td.stop::after { border-color: var(--ink-3); }
+.here-mark { position: absolute; z-index: 1; left: 1px; top: calc(50% + var(--p, 0) * 100% - 10px); width: 20px; height: 20px; } .here-mark svg { display: block; }
+
+.stop-more { align-self: flex-start; margin-bottom: var(--s2); }
+
+/* departures of a station */
+.dep { display: grid; grid-template-columns: 4.2em 1fr auto; gap: 0 var(--s3); align-items: center; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; } button.dep { cursor: pointer; } button.dep:hover .dep-to { text-decoration: underline; }
+.dep-to { font-weight: 600; } .dep-in { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; } .dep-sub { grid-column: 2; font-size: .875rem; color: var(--ink-2); } .dep-at { font-size: .875rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 960px) {
+  .live-stage { grid-template-columns: minmax(0, 1fr); height: auto; } .live-map { height: clamp(300px, 72vw, 62vh); } .live-panel { overflow: visible; scroll-margin: var(--s4); } .is-trip > .stop-scroll { flex: none; overflow: visible; }
+  .live-stage:fullscreen { grid-template-rows: minmax(0, 1fr) auto; } .live-stage:fullscreen .live-map { height: auto; } .live-stage:fullscreen .live-panel { max-height: 42vh; overflow-y: auto; }
+}
+@media (max-width: 640px) {
+  .live-controls .tabs { width: 100%; } .live-controls .tabs button { padding-inline: 11px; } .line-chips button { padding: 4px 9px; min-height: 42px; }
+  .map-bar { flex-wrap: wrap; padding: var(--s2); } .map-buttons { margin: 0; width: 100%; justify-content: flex-end; }
+  .live-map { height: auto; } .map-view { flex: none; height: clamp(270px, 76vw, 62vh); } .live-stage:fullscreen .map-view { height: auto; flex: 1 1 0; }
+}
