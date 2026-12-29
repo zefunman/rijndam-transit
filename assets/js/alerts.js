@@ -62,7 +62,7 @@
       extra = sec < h.from ? `First departure at ${RT.hm(h.from)}` : `Finished for today. First departure at ${RT.hm(h.from)}`;
     } else if (planned) {
       pill = `<a class="pill info" href="#${esc(planned.id)}">Planned works</a>`;
-      extra = esc(planned.type === "closure" ? `No service ${planned.affected}` : planned.summary);
+      extra = esc(planned.type === "closure" && (!planned.closed || planned.closed.includes(line)) ? `No service ${planned.affected}` : planned.summary);
     } else pill = `<span class="pill good">Good service</span>`;
     if (planned && !pill.includes(planned.id)) extra += `${extra ? ". " : ""}<a href="#${esc(planned.id)}">Planned works today</a>`;
     return `<li><span>${RT.badge(line, { link: true })}</span><a class="route" href="lines.html?line=${line}">${ends(line).map(esc).join(" &ndash; ")}</a>${pill}${extra ? `<span class="extra">${extra}</span>` : ""}</li>`;

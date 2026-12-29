@@ -67,11 +67,11 @@ window.RT_NOTICES = {
   ],
   works: [
     {
-      id: "transferium-signs", type: "station", severity: "info", lines: ["M2", "M3", "M4", "M5"], stations: ["TRD"],
-      title: "Transferium Rijndijk: platform edges and signs",
-      summary: "Platform edges were repaired and new signs put up for the fixed platforms.",
-      body: "Parts of the platforms were fenced off. All trains kept running.",
-      from: "2026-12-01", to: "2026-12-18", times: "All day", affected: "Platforms 1 and 2 at Transferium Rijndijk",
+      id: "westpoort-machines", type: "station", severity: "info", lines: ["M2", "M3"], stations: ["WSP"],
+      title: "Westpoort: new ticket machines",
+      summary: "The ticket machines in the hall were replaced. Trains ran as normal.",
+      body: "One machine at a time was out of use. The ticket office stayed open.",
+      from: "2026-12-01", to: "2026-12-18", times: "All day", affected: "Ticket hall at Westpoort",
       alternative: "No change to your trip.", replacement: false,
     },
     {
@@ -107,12 +107,12 @@ window.RT_NOTICES = {
       alternative: "Between Molenwijk and Centraal Station, take RR1. For Muziekbuurt, take the replacement bus from Molenwijk or Simvlietlaan.", replacement: true,
     },
     {
-      id: "ketelplein-track", type: "closure", severity: "major", lines: ["M2"], stations: ["SWP", "VML", "KTP"],
-      title: "M2: track renewal at Vossemeerlaan",
-      summary: "No trains between Station Westplein and Ketelplein for one weekend.",
-      body: "The track between Vossemeerlaan and Ketelplein is replaced. M2 runs between Transferium Rijndijk and Station Westplein, and between Ketelplein and Monument.",
-      from: "2027-02-20", to: "2027-02-21", times: "All weekend", affected: "Station Westplein - Ketelplein",
-      alternative: "Take the replacement bus between Station Westplein and Ketelplein. It also stops at Vossemeerlaan.", replacement: true,
+      id: "m2-suspended", type: "closure", severity: "major", lines: ["M2", "M3", "T2"], closed: ["M2"], stations: ["TRD", "BSL", "SWP", "VML", "KTP", "ABL", "MNM"],
+      title: "M2: no trains, Vossemeerlaan and Monument closed",
+      summary: "M2 does not run. Vossemeerlaan and Monument are closed. M3 runs through to Transferium Rijndijk.",
+      body: "M2 is suspended for the weekend. Vossemeerlaan and Monument are closed. M3 runs between Transferium Rijndijk and Rijnland Ziekenhuis, in place of M2 between Transferium Rijndijk and Station Westplein. Ketelplein and Ambachtslaan stay open for tram T2.",
+      from: "2027-02-20", to: "2027-02-21", times: "All weekend", affected: "M2, Transferium Rijndijk - Monument",
+      alternative: "Take M3 between Transferium Rijndijk and Station Westplein. For Ketelplein and Ambachtslaan, change at Brielselaan and take tram T2. From Ketelplein or Ambachtslaan, take T2 to Brielselaan and change to M3. Vossemeerlaan and Monument are closed.", replacement: false,
     },
     {
       id: "m3-rail-grinding", type: "night", severity: "info", lines: ["M3"], stations: ["HLP", "LSB"],
