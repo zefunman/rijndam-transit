@@ -55,7 +55,7 @@
   /* ---------------------------------------------------------------- list */
   function item(w, when, today) {
     const note = when === "current" ? left(between(today, w.to)) : when === "upcoming" ? distance(between(today, w.from)) : "";
-    const facts = [["Dates", `${RT.longDate(w.from)}${w.from === w.to ? "" : ` to ${RT.longDate(w.to)}`}`], ["Times", esc(w.times)], ["Section", esc(w.affected)], ["Replacement bus", w.replacement ? "Yes" : ""],
+    const facts = [["Dates", `${RT.longDate(w.from)}${w.from === w.to ? "" : ` to ${RT.longDate(w.to)}`}`], ["Times", esc(w.times)], [w.type === "night" ? "Line" : "Section", esc(w.affected)], ["Replacement bus", w.replacement ? "Yes" : ""],
       ["Lines", badges(w.lines, true)], ["Stations", w.stations.map(RT.stationLink).join(", ")]].filter((f) => f[1]);
     return `<article class="item ${esc(w.type)}" id="${esc(w.id)}" tabindex="-1">
       <div class="when"><strong>${range(w)}</strong>${weekdays(w) ? `<span>${weekdays(w)}</span>` : ""}${w.times && when !== "past" ? `<span>${esc(w.times)}</span>` : ""}${note ? `<span>${note}</span>` : ""}</div>

@@ -55,7 +55,7 @@
     const calls = stops.filter((s) => s.calls);
     return { id: i, no, line: pat.line, route: pat.route, start, end: stops[last].arr, origin: calls[0].loc, dest: calls[calls.length - 1].loc, stops };
   });
-  let byStation = {};
+  let byStation = {}, liveByStation = {};
   const indexStations = (trips) => {
     const out = {};
     for (const t of trips) t.stops.forEach((s, k) => { if (s.calls) (out[s.loc] = out[s.loc] || []).push({ trip: t, k, stop: s }); });
@@ -186,16 +186,18 @@
   RT.applyDay = (day) => {
     RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
     RT.liveTrips = liveFor(day, RT.trips);
+    liveByStation = indexStations(RT.liveTrips);
   };
   RT.applyDay(RT.clock().day);
 
   /** Departures from a station: [{trip, line, dest, k, track, sched, expected, delay, day}] in order of expected time.
-   *  options: day, sec (default now), limit (default 10), line, mode, dest (loc), horizon in seconds (default 3 h).
+   *  options: day, sec (default now), limit (default 10), line, mode, dest (loc), horizon in seconds (default 3 h), live.
+   *  live: true uses the trains that actually run today, including early finishes. Timetable pages leave it off.
    *  Runs on into the first trains of the next service day. sched and expected are relative to `day`. */
   RT.departures = (loc, options = {}) => {
     const c = RT.clock(), day = options.day || c.day, sec = options.sec ?? c.sec, until = sec + (options.horizon ?? 3 * 3600), out = [];
     const live = day === c.day;
-    for (const shift of [0, DAY]) for (const e of byStation[loc] || []) {
+    for (const shift of [0, DAY]) for (const e of (options.live && live && !shift ? liveByStation : byStation)[loc] || []) {
       if (e.k === e.trip.stops.length - 1 || e.trip.dest === loc) continue;
       const sched = e.stop.dep + shift;
       if (sched < sec - 1800 || sched > until) continue;

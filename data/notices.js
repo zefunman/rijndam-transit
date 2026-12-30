@@ -1,6 +1,6 @@
 /* Service notices and planned works. Edit by hand; dates are YYYY-MM-DD and both days count.
  * Notices with severity "minor" or "major" mark their lines as disrupted. Works never do.
- * Night works must set last: "HH:MM" between 20:00 and 23:00. Live trains keep every departure up to that time, and the first departure after it in each direction. Those trains run to the end of the trip. Timetables stay as published.
+ * Night works must set last: "HH:MM" between 20:00 and 23:00. The early close is for the whole line, even when the work is on a short section. Live trains keep every departure up to that time, and the first departure after it in each direction. Those trains run to the end of the trip. Timetables stay as published.
  * Wire replacement ends at 23:00. Heavier work, such as several days of rail grinding, ends at 20:00.
  * A closed section ends at stations where trains can turn around. Museumkwartier and Damplein cannot. */
 window.RT_NOTICES = {
@@ -94,11 +94,11 @@ window.RT_NOTICES = {
       alternative: "Use the stairs or the lift, and allow a few extra minutes to change trains.", replacement: false,
     },
     {
-      id: "t1-overhead-wire", type: "night", severity: "info", lines: ["T1"], stations: ["STS", "GRM"],
+      id: "t1-overhead-wire", type: "night", severity: "info", full: true, lines: ["T1"], stations: ["STS", "GRM"],
       title: "T1: new overhead wire at Garenmarkt",
       summary: "Last trams at 23:00. The overhead wire is replaced between Steenstraat and Garenmarkt.",
-      body: "The overhead wire is replaced in short sections. T1 finishes at 23:00 so the work can be done at night. People who live nearby may hear the work.",
-      from: "2026-12-14", to: "2027-01-22", times: "Last trams at 23:00", affected: "Steenstraat - Garenmarkt",
+      body: "The overhead wire is replaced in short sections. T1 finishes at 23:00 on the whole line so the work can be done at night. People who live nearby may hear the work.",
+      from: "2026-12-14", to: "2027-01-22", times: "Last trams at 23:00", affected: "Station Buitenvelden - Centraal Station",
       alternative: "The last trams leave at 23:00. Check the time at your stop.", replacement: false, last: "23:00",
     },
     {
@@ -118,11 +118,11 @@ window.RT_NOTICES = {
       alternative: "Take M3 between Transferium Rijndijk and Station Westplein. For Ketelplein and Ambachtslaan, change at Brielselaan and take tram T2. From Ketelplein or Ambachtslaan, take T2 to Brielselaan and change to M3. Vossemeerlaan and Monument are closed.", replacement: false,
     },
     {
-      id: "m3-rail-grinding", type: "night", severity: "info", lines: ["M3"], stations: ["HLP", "LSB"],
+      id: "m3-rail-grinding", type: "night", severity: "info", full: true, lines: ["M3"], stations: ["HLP", "LSB"],
       title: "M3: rail grinding at Leidsebuurt",
       summary: "Last trains at 20:00. The rails are ground between Haarlemmerplein and Leidsebuurt.",
-      body: "Grinding makes the rails smooth again, so that trains make less noise. On these four evenings M3 finishes at 20:00. The work itself can be heard nearby.",
-      from: "2027-04-05", to: "2027-04-09", times: "Last trains at 20:00", affected: "Haarlemmerplein - Leidsebuurt",
+      body: "Grinding makes the rails smooth again, so that trains make less noise. On these four evenings M3 finishes at 20:00 on the whole line. The work itself can be heard nearby.",
+      from: "2027-04-05", to: "2027-04-09", times: "Last trains at 20:00", affected: "Transferium Rijndijk - Rijnland Ziekenhuis",
       alternative: "The last trains leave at 20:00. Check the time at your stop.", replacement: false, last: "20:00",
     },
     {
@@ -174,11 +174,11 @@ window.RT_NOTICES = {
       alternative: "Take the replacement bus between Station Westplein and Rijnland Ziekenhuis. It stops near Lambik, Haarlemmerplein and Leidsebuurt.", replacement: true,
     },
     {
-      id: "m1-rail-grinding", type: "night", severity: "info", lines: ["M1"], stations: ["MLW", "NDP"],
+      id: "m1-rail-grinding", type: "night", severity: "info", full: true, lines: ["M1"], stations: ["MLW", "NDP"],
       title: "M1: rail grinding between Molenwijk and Noorderpoort",
       summary: "Last trains at 20:00. The rails are ground between Molenwijk and Noorderpoort.",
-      body: "Grinding makes the rails smooth again, so that trains make less noise. On these four evenings M1 finishes at 20:00. The work itself can be heard nearby.",
-      from: "2027-11-08", to: "2027-11-11", times: "Last trains at 20:00", affected: "Molenwijk - Noorderpoort",
+      body: "Grinding makes the rails smooth again, so that trains make less noise. On these four evenings M1 finishes at 20:00 on the whole line. The work itself can be heard nearby.",
+      from: "2027-11-08", to: "2027-11-11", times: "Last trains at 20:00", affected: "Molenwijk - Panbos",
       alternative: "The last trains leave at 20:00. Check the time at your stop.", replacement: false, last: "20:00",
     },
   ],

@@ -482,9 +482,9 @@
   }
 
   function stationPanel(loc) {
-    const c = RT.clock(), deps = RT.departures(loc, { limit: 9, horizon: 3 * 3600 });
+    const c = RT.clock(), deps = RT.departures(loc, { limit: 9, horizon: 3 * 3600, live: true });
     refs.none.hidden = deps.length > 0;
-    if (!deps.length) { const later = RT.departures(loc, { limit: 1, horizon: DAY })[0]; setText(refs.none, later ? `Nothing leaves here in the next 3 hours. The first departure is at ${RT.hm(later.expected)}, to ${name(later.dest)}.` : "No departures from here in this timetable."); }
+    if (!deps.length) { const later = RT.departures(loc, { limit: 1, horizon: DAY, live: true })[0]; setText(refs.none, later ? `Nothing leaves here in the next 3 hours. The first departure is at ${RT.hm(later.expected)}, to ${name(later.dest)}.` : "No departures from here in this timetable."); }
     sync(refs.list, deps, (d) => `${d.trip.id} ${d.sched}`, (d) => {
       const today = d.sched === d.trip.stops[d.k].dep, kids = [badgeNode(d.line), el("span.dep-to", {}, name(d.dest)), el("span.dep-in"), el("span.dep-sub"), el("span.dep-at")];
       return el("li", {}, today ? el("button.dep", { type: "button", onclick: () => choose({ trip: d.trip }, "panel") }, kids) : el("div.dep", {}, kids));
