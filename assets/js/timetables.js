@@ -127,10 +127,11 @@
   const shortDate = (key) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
   const span = (n) => (n.simulated ? `Since ${RT.hm(n.from)}. Expected to clear by ${RT.hm(n.to)}.` : n.from && n.to ? (n.from === n.to ? shortDate(n.from) : `${shortDate(n.from)} to ${shortDate(n.to)}`) : n.from ? `From ${shortDate(n.from)}` : "");
   const text = (n) => { const t = n.summary || n.text || n.body || ""; return Array.isArray(t) ? t.join(" ") : t; };
-  /** For a line: everything about it. For a station: what is about that station, its whole lines, or delays on them. */
+  /** For a line: everything about it. For a station: what is about that station, its whole lines, or delays on them.
+   *  An early close ends the whole line, so every station on that line shows it. */
   const touches = (n, lines, loc) => {
     const line = (n.lines || []).some((l) => lines.includes(l)), at = n.stations || [];
-    return loc ? at.includes(loc) || (line && (!at.length || n.type === "delay")) : line;
+    return loc ? at.includes(loc) || (line && (!at.length || n.type === "delay" || n.type === "night" || !!n.last)) : line;
   };
   /** Alerts and planned works for some lines (or a station and its lines) as HTML, or "" when there are none. */
   S.notices = (lines, loc) => {
