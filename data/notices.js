@@ -1,7 +1,8 @@
 /* Service notices and planned works. Edit by hand; dates are YYYY-MM-DD and both days count.
  * Notices with severity "minor" or "major" mark their lines as disrupted. Works never do.
- * Night works must set last: "HH:MM" between 20:00 and 23:00. That is the last departure, and later trips on those lines do not run.
- * Wire replacement ends at 23:00. Heavier work, such as several days of rail grinding, ends at 20:00. */
+ * Night works must set last: "HH:MM" between 20:00 and 23:00. Live trains keep every departure up to that time, and the first departure after it in each direction. Those trains run to the end of the trip. Timetables stay as published.
+ * Wire replacement ends at 23:00. Heavier work, such as several days of rail grinding, ends at 20:00.
+ * A closed section ends at stations where trains can turn around. Museumkwartier and Damplein cannot. */
 window.RT_NOTICES = {
   alerts: [
     {
@@ -109,7 +110,7 @@ window.RT_NOTICES = {
       alternative: "Between Molenwijk and Centraal Station, take RR1. For Muziekbuurt, take the replacement bus from Molenwijk or Simvlietlaan.", replacement: true,
     },
     {
-      id: "m2-suspended", type: "closure", severity: "major", lines: ["M2", "M3", "T2"], closed: ["M2"], stations: ["TRD", "BSL", "SWP", "VML", "KTP", "ABL", "MNM"],
+      id: "m2-suspended", type: "closure", severity: "major", full: true, lines: ["M2", "M3", "T2"], closed: ["M2"], stations: ["TRD", "BSL", "SWP", "VML", "KTP", "ABL", "MNM"],
       title: "M2: closed for track replacement",
       summary: "M2 is closed due to track replacement. Vossemeerlaan and Monument are closed. M3 runs through to Transferium Rijndijk.",
       body: "M2 is closed due to track replacement. Vossemeerlaan and Monument are closed. M3 runs between Transferium Rijndijk and Rijnland Ziekenhuis, in place of M2 between Transferium Rijndijk and Station Westplein. Ketelplein and Ambachtslaan stay open for tram T2.",
@@ -141,12 +142,12 @@ window.RT_NOTICES = {
       alternative: "Check the departures before you leave and allow 20 extra minutes.", replacement: false,
     },
     {
-      id: "m1-noorderpoort-track", type: "closure", severity: "major", lines: ["M1"], stations: ["MKW", "NDP"],
-      title: "M1: track replacement between Museumkwartier and Noorderpoort",
-      summary: "No M1 trains between Museumkwartier and Noorderpoort for one weekend.",
-      body: "The track on this 1980s section is replaced. M1 runs between Molenwijk and Museumkwartier, and between Noorderpoort and Panbos.",
-      from: "2027-07-17", to: "2027-07-18", times: "All weekend", affected: "Museumkwartier - Noorderpoort",
-      alternative: "Take the replacement bus between Museumkwartier and Noorderpoort.", replacement: true,
+      id: "m1-noorderpoort-track", type: "closure", severity: "major", lines: ["M1", "M4", "T1", "RR1"], closed: ["M1"], stations: ["WSP", "DMP", "MKW", "NDP", "GRM", "RCS", "SBV", "NVT"],
+      title: "M1: track replacement between Westpoort and Noorderpoort",
+      summary: "No M1 trains between Westpoort and Noorderpoort for one weekend. Trains turn at Westpoort and at Noorderpoort.",
+      body: "The track is replaced because it has reached the end of its life. M1 runs between Molenwijk and Westpoort, and between Noorderpoort and Panbos. Damplein and Museumkwartier have no M1 trains. M2 still stops there.",
+      from: "2027-07-17", to: "2027-07-18", times: "All weekend", affected: "Westpoort - Noorderpoort",
+      alternative: "Take M4 between Noorderpoort and Centraal Station. If you need step-free access, get off at Garenmarkt, take T1 to Station Buitenvelden and then RR1 to Noordvliet. The other way round, take RR1 from Noordvliet to Station Buitenvelden and T1 to Garenmarkt.", replacement: false,
     },
     {
       id: "stadhuis-platforms", type: "station", severity: "minor", lines: ["M1"], stations: ["STH"],
@@ -165,7 +166,7 @@ window.RT_NOTICES = {
       alternative: "Trains may stop at different positions on the platform. Follow the signs to the open part of the platform.", replacement: false,
     },
     {
-      id: "m3-hospital-track", type: "closure", severity: "major", lines: ["M3"], stations: ["SWP", "LMB", "HLP", "LSB", "RZH"],
+      id: "m3-hospital-track", type: "closure", severity: "major", full: true, lines: ["M3"], stations: ["SWP", "LMB", "HLP", "LSB", "RZH"],
       title: "M3: track replacement between Station Westplein and Rijnland Ziekenhuis",
       summary: "M3 does not run. The track between Station Westplein and Rijnland Ziekenhuis is replaced.",
       body: "On this weekend M3 normally runs only between Station Westplein and Rijnland Ziekenhuis. That track is replaced, so M3 does not run.",

@@ -53,12 +53,8 @@ summary:hover { text-decoration: underline; }
 .bar-item .badge { font-size: .72rem; padding: 0 4px; min-width: 0; } .bar-item .badges { flex-wrap: nowrap; flex: none; }
 .bar-item .label { overflow: hidden; text-overflow: ellipsis; }
 .bar-item.from-before { border-left-style: dotted; }
-.legend { list-style: none; margin: var(--s3) 0; padding: var(--s3) 0 0; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 4px var(--s4); font-size: .85rem; color: var(--ink-2); }
+.legend { list-style: none; margin: var(--s3) 0 0; padding: var(--s3) 0 0; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 4px var(--s4); font-size: .85rem; color: var(--ink-2); }
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: var(--kind-bg); border-left: 4px solid var(--kind); margin-right: 6px; vertical-align: -2px; }
-.months { display: flex; flex-wrap: wrap; gap: 6px; }
-.months button { font: 600 .85rem var(--font); border: 1px solid #c3cad6; background: #fff; color: var(--ink); border-radius: var(--r-s); padding: 6px 10px; min-height: 36px; cursor: pointer; }
-.months button:hover { background: var(--sunken); }
-.months button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 
 @media (max-width: 560px) {
   .filters .tabs button { padding-inline: 9px; gap: 5px; font-size: .9rem; }

@@ -77,20 +77,115 @@
     RT.timetableKind = weekend ? "weekend" : "weekday";
     if (RT.service && RT.service.reset) RT.service.reset();
   };
-  /** Night works with a last time end that line early: trips that start after it do not run. */
+  /** Live trains follow closures and early finishes. The published timetable, planner and PDFs do not. */
   const lastSeconds = (hm) => { const [h, m] = String(hm).split(":").map(Number); return h * 3600 + (m || 0) * 60; };
-  RT.applyDay = (day) => {
-    RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
+  const onDay = (w, day) => (!w.from || day >= w.from) && (!w.to || day <= w.to);
+  const rebuild = (trip, stops, extra) => {
+    const calls = stops.filter((s) => s.calls);
+    if (calls.length < 2) return null;
+    return { ...trip, ...extra, stops, start: calls[0].dep, end: calls[calls.length - 1].arr, origin: calls[0].loc, dest: calls[calls.length - 1].loc };
+  };
+  const between = (trip, a, b) => {
+    const i = trip.stops.findIndex((s) => s.loc === a), j = trip.stops.findIndex((s) => s.loc === b);
+    if (i < 0 || j < 0 || i === j) return null;
+    return rebuild(trip, i < j ? trip.stops.slice(i, j + 1) : trip.stops.slice(j, i + 1));
+  };
+  const LAYOVER = 180, GRM_WSP = 97, WSP_GRM = 102;
+  const back = (trip, id) => {
+    const start = trip.end + LAYOVER, stops = [...trip.stops].reverse().map((s) => ({ ...s, dep: start + (trip.end - s.arr), arr: start + (trip.end - s.dep) }));
+    return rebuild(trip, stops, { id });
+  };
+  const south = [["LMB", 107], ["HLP", 180], ["LSB", 270], ["RZH", 350]];
+  const north = [["LSB", 80], ["HLP", 165], ["LMB", 240], ["SWP", 350]];
+  const m3Instead = (trip, id) => {
+    const i = trip.stops.findIndex((s) => s.loc === "SWP" && s.calls), t = trip.stops.findIndex((s) => s.loc === "TRD");
+    if (i < 0 || t < 0) return null;
+    if (t < i) {
+      const swp = trip.stops[i], tail = south.map(([loc, off]) => ({ loc, dep: swp.dep + off, arr: swp.dep + off - (loc === "RZH" ? 0 : DWELL), calls: true, track: null }));
+      return rebuild(trip, [...trip.stops.slice(0, i + 1), ...tail], { id, line: "M3", route: "3-TR" });
+    }
+    const swp = trip.stops[i], start = swp.dep - 350;
+    const head = [["RZH", 0], ...north].map(([loc, off], k, all) => ({ loc, dep: start + off, arr: start + off - (k && k < all.length - 1 ? DWELL : 0), calls: true, track: null }));
+    return rebuild(trip, [...head, ...trip.stops.slice(i + 1)], { id, line: "M3", route: "3-RT" });
+  };
+  const toWestpoort = (trip) => {
+    const gi = trip.stops.findIndex((s) => s.loc === "GRM");
+    if (gi < 0) return null;
+    if (trip.stops[0].loc === "MLW") {
+      const grm = trip.stops[gi];
+      return rebuild(trip, [...trip.stops.slice(0, gi + 1), { loc: "WSP", dep: grm.dep + GRM_WSP, arr: grm.dep + GRM_WSP, calls: true, track: "3" }]);
+    }
+    return null;
+  };
+  const southOfNoorderpoort = (trip) => (trip.stops.some((s) => s.loc === "NDP") && trip.stops.some((s) => s.loc === "PNB") && trip.stops[0].loc === "PNB" ? between(trip, "PNB", "NDP") : null);
+  const liveFor = (day, trips) => {
+    const works = ((window.RT_NOTICES || { works: [] }).works || []).filter((w) => onDay(w, day));
+    let live = trips.map((t) => t);
+    const ids = { n: 200000 };
+    for (const w of works) {
+      if (w.type !== "closure") continue;
+      if (w.id === "m2-suspended") {
+        const made = [];
+        for (const t of live) if (t.line === "M2") { const m = m3Instead(t, ids.n++); if (m) made.push(m); }
+        live = live.filter((t) => t.line !== "M2" && t.line !== "M3").concat(made);
+      } else if (w.id === "m3-hospital-track" || w.full && (w.closed || w.lines).includes("M3") && w.lines.length === 1) {
+        live = live.filter((t) => t.line !== "M3");
+      } else if (w.id === "m1-noorderpoort-track") {
+        const next = [];
+        for (const t of live) {
+          if (t.line !== "M1") { next.push(t); continue; }
+          const through = t.stops.some((s) => ["DMP", "MKW", "NDP", "PNB"].includes(s.loc)) && t.stops.some((s) => ["MLW", "GRM"].includes(s.loc));
+          if (!through) { next.push(t); continue; }
+          const short = t.stops[0].loc === "MLW" ? toWestpoort(t) : southOfNoorderpoort(t);
+          if (short) { next.push(short); const backTrip = back(short, ids.n++); if (backTrip) next.push(backTrip); }
+        }
+        live = next;
+      } else if (w.id === "molenwijk-points") {
+        live = live.flatMap((t) => {
+          if (t.line !== "M1" || !t.stops.some((s) => s.loc === "MLW")) return [t];
+          const far = t.stops[0].loc === "MLW" ? t.dest : t.origin;
+          return [between(t, "SVL", far)].filter(Boolean);
+        });
+      } else if (w.id === "t2-overhead-wire") {
+        live = live.flatMap((t) => {
+          if (t.line !== "T2" || !t.stops.some((s) => s.loc === "STP" || s.loc === "HDL")) return [t];
+          const far = t.stops.some((s) => s.loc === "KTP") ? "KTP" : t.origin === "STP" || t.origin === "HDL" ? t.dest : t.origin;
+          return [between(t, far === "MDW" ? t.dest : far, "MDW") || between(t, "MDW", far)].filter(Boolean);
+        });
+      } else if (w.id === "rijnkade-track") {
+        live = live.flatMap((t) => {
+          if ((t.line !== "M2" && t.line !== "M4") || !t.stops.some((s) => s.loc === "TRD")) return [t];
+          const far = t.stops[0].loc === "TRD" ? t.dest : t.origin;
+          return [between(t, "KW", far)].filter(Boolean);
+        });
+      }
+    }
     const cuts = {};
-    for (const w of (window.RT_NOTICES || { works: [] }).works) {
-      if (!w.last || (w.from && day < w.from) || (w.to && day > w.to)) continue;
+    for (const w of works) {
+      if (!w.last) continue;
       const sec = lastSeconds(w.last);
       for (const line of w.lines) if (cuts[line] == null || sec < cuts[line]) cuts[line] = sec;
     }
-    if (!Object.keys(cuts).length) return;
-    RT.trips = RT.trips.filter((t) => cuts[t.line] == null || t.start <= cuts[t.line]);
-    byStation = indexStations(RT.trips);
-    if (RT.service && RT.service.reset) RT.service.reset();
+    if (!Object.keys(cuts).length) return live;
+    const keep = new Set(), groups = {};
+    for (const t of live) {
+      if (cuts[t.line] == null) { keep.add(t); continue; }
+      (groups[`${t.line} ${t.origin}`] ||= []).push(t);
+    }
+    for (const list of Object.values(groups)) {
+      list.sort((a, b) => a.start - b.start || a.id - b.id);
+      const last = cuts[list[0].line];
+      let extra = false;
+      for (const t of list) {
+        if (t.start <= last) keep.add(t);
+        else if (!extra) { keep.add(t); extra = true; }
+      }
+    }
+    return live.filter((t) => keep.has(t));
+  };
+  RT.applyDay = (day) => {
+    RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
+    RT.liveTrips = liveFor(day, RT.trips);
   };
   RT.applyDay(RT.clock().day);
 
@@ -118,7 +213,7 @@
    *  (location codes) at fraction frac; when stopped is true it stands at a. next is its next calling stop, eta when. */
   RT.positions = (sec = RT.clock().sec) => {
     const out = [];
-    for (const t of RT.trips) {
+    for (const t of RT.liveTrips || RT.trips) {
       if (t.start > sec + 60 || t.end < sec - 3600) continue;
       const delay = RT.delay(t, sec), at = sec - delay;
       if (at < t.start - 30 || at > t.end + 20) continue;

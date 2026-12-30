@@ -32,9 +32,8 @@
   }
   /** The title without the line in front, for places that show the badge. */
   const title = (w) => { const s = w.title.replace(/^[MTR]+\d( and [MTR]+\d)*: /, ""); return s.charAt(0).toUpperCase() + s.slice(1); };
-  const vehicles = (w) => { const m = new Set(w.lines.map((l) => RT.lines[l].mode)); return m.size === 1 && m.has("tram") ? "trams" : "trains"; };
-  const kind = (w) => ({ closure: `No ${vehicles(w)} on a section`, reduced: `Fewer ${vehicles(w)}`, station: "Station works", night: w.last ? `Last ${vehicles(w)} at ${w.last}` : `Night work, all ${vehicles(w)} run` })[w.type] || "Works";
-  const short = (w) => ({ closure: `No ${vehicles(w)}`, reduced: `Fewer ${vehicles(w)}`, station: "Station", night: "Night" })[w.type] || "Works";
+  const kind = (w) => ({ closure: w.full ? "Full line closure" : "Partial line closure", reduced: "Reduced service", station: "Station works", night: "Early close" })[w.type] || "Works";
+  const short = (w) => ({ closure: w.full ? "Full" : "Partial", reduced: "Reduced", station: "Station", night: "Early close" })[w.type] || "Works";
   const badges = (lines, link) => `<span class="badges">${lines.map((l) => RT.badge(l, { link })).join("")}</span>`;
   const fits = (w) => w.lines.some((l) => (filter.line ? l === filter.line : filter.mode === "all" || RT.lines[l].mode === filter.mode));
   const scope = () => (filter.line ? ` on ${RT.lineName(filter.line)}` : filter.mode === "all" ? "" : ` on the ${filter.mode === "rail" ? "regional rail" : filter.mode} network`);
@@ -99,9 +98,6 @@
       weeks.push(`<div class="week" role="group" aria-label="Week of ${show(monday, { day: "numeric", month: "long" })}">${days.join("")}${bars.join("")}</div>`);
     }
     $("weeks").innerHTML = `<div class="names" aria-hidden="true">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<span>${d}</span>`).join("")}</div>${weeks.join("")}`;
-    const focus = $("months").contains(document.activeElement) ? document.activeElement.dataset.month : null;
-    $("months").replaceChildren(...months.map((m) => RT.el("button", { type: "button", "data-month": m, "aria-pressed": String(m === month), "aria-label": monthName(m), onclick: () => { month = m; drawCalendar(); } }, monthName(m, { month: "short", ...(m.slice(0, 4) !== now.slice(0, 4) ? { year: "numeric" } : {}) }))));
-    const again = focus && $("months").querySelector(`[data-month="${focus}"]`); if (again) again.focus({ preventScroll: true });
   }
 
   /* ---------------------------------------------------------------- draw */

@@ -43,7 +43,7 @@
   let now = [];                                    // RT.positions() of the last update
 
   const byNo = {};
-  for (const t of RT.trips) (byNo[t.no] = byNo[t.no] || []).push(t);
+  for (const t of RT.liveTrips || RT.trips) (byNo[t.no] = byNo[t.no] || []).push(t);
   for (const no in byNo) byNo[no].sort((a, b) => a.start - b.start);
   /** The trip a train number stands for at this moment: the one running, or else the next, or else its last. */
   const tripOf = (no) => { const all = byNo[no], run = now.find((p) => p.trip.no === no), sec = RT.clock().sec; return all && (run ? run.trip : all.find((t) => t.start > sec) || all[all.length - 1]); };
@@ -298,7 +298,9 @@
     for (const t of trains.values()) {
       const p = t.p0 + (t.p1 - t.p0) * f;
       if (p === t.p && t.settled) continue;
-      const stops = t.trip.stops, i = Math.min(stops.length - 2, Math.floor(p)), at = codes.includes(t.trip.line) ? map.train(t.trip.line, stops[i].loc, stops[i + 1].loc, p - i) : null;
+      const stops = t.trip.stops, i = Math.min(stops.length - 2, Math.floor(p));
+      let at = codes.includes(t.trip.line) ? map.train(t.trip.line, stops[i].loc, stops[i + 1].loc, p - i) : null;
+      if (!at && codes.includes(t.trip.line)) for (const other of Object.keys(RT.lines)) { at = map.train(other, stops[i].loc, stops[i + 1].loc, p - i); if (at) break; }
       t.p = p;
       if (!at !== !t.on) { t.on = !!at; at ? t.g.removeAttribute("display") : t.g.setAttribute("display", "none"); }
       if (!at) { t.settled = true; continue; }
@@ -368,7 +370,7 @@
   /** The next trip to start on any of these lines: {trip, at, first} - first when it is the first of the day. */
   function nextStart(lines) {
     const sec = RT.clock().sec; let best = null, first = Infinity;
-    for (const t of RT.trips) if (lines.includes(t.line)) { const at = t.start >= sec ? t.start : t.start + DAY; first = Math.min(first, t.start); if (!best || at < best.at) best = { trip: t, at }; }
+    for (const t of RT.liveTrips || RT.trips) if (lines.includes(t.line)) { const at = t.start >= sec ? t.start : t.start + DAY; first = Math.min(first, t.start); if (!best || at < best.at) best = { trip: t, at }; }
     return best && { ...best, first: best.at % DAY === first % DAY };
   }
   const whereTo = (p) => (p.stopped && p.next.loc === p.a ? `At ${name(p.a)}` : name(p.next.loc));
