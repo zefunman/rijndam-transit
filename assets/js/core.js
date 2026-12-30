@@ -77,7 +77,21 @@
     RT.timetableKind = weekend ? "weekend" : "weekday";
     if (RT.service && RT.service.reset) RT.service.reset();
   };
-  RT.applyDay = (day) => RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
+  /** Night works with a last time end that line early: trips that start after it do not run. */
+  const lastSeconds = (hm) => { const [h, m] = String(hm).split(":").map(Number); return h * 3600 + (m || 0) * 60; };
+  RT.applyDay = (day) => {
+    RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
+    const cuts = {};
+    for (const w of (window.RT_NOTICES || { works: [] }).works) {
+      if (!w.last || (w.from && day < w.from) || (w.to && day > w.to)) continue;
+      const sec = lastSeconds(w.last);
+      for (const line of w.lines) if (cuts[line] == null || sec < cuts[line]) cuts[line] = sec;
+    }
+    if (!Object.keys(cuts).length) return;
+    RT.trips = RT.trips.filter((t) => cuts[t.line] == null || t.start <= cuts[t.line]);
+    byStation = indexStations(RT.trips);
+    if (RT.service && RT.service.reset) RT.service.reset();
+  };
   RT.applyDay(RT.clock().day);
 
   /** Departures from a station: [{trip, line, dest, k, track, sched, expected, delay, day}] in order of expected time.

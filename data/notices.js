@@ -1,5 +1,7 @@
 /* Service notices and planned works. Edit by hand; dates are YYYY-MM-DD and both days count.
- * Notices with severity "minor" or "major" mark their lines as disrupted. Works never do. */
+ * Notices with severity "minor" or "major" mark their lines as disrupted. Works never do.
+ * Night works must set last: "HH:MM" between 20:00 and 23:00. That is the last departure, and later trips on those lines do not run.
+ * Wire replacement ends at 23:00. Heavier work, such as several days of rail grinding, ends at 20:00. */
 window.RT_NOTICES = {
   alerts: [
     {
@@ -26,7 +28,7 @@ window.RT_NOTICES = {
       id: "new-years-eve-2026", type: "info", severity: "info", lines: ["M1", "M2", "M3", "M4", "M5", "M7", "T1", "T2", "RR1", "A"], stations: [],
       title: "New Year's Eve: later trains, and free travel from 19:00",
       summary: "On Thursday 31 December, trains run later into the night. Travel is free from 19:00 until 08:00 on Friday 1 January.",
-      body: "Last trains run until about 03:00. You do not need a ticket during the free period. Centraal Station will be busy, so allow extra time and follow the directions of staff.",
+      body: "Last trains run until about 03:00, except T1. The last T1 trams are at 23:00 because of the overhead wire work at Garenmarkt. You do not need a ticket during the free period. Centraal Station will be busy, so allow extra time and follow the directions of staff.",
       from: "2026-12-27", to: "2027-01-01",
     },
     {
@@ -93,10 +95,10 @@ window.RT_NOTICES = {
     {
       id: "t1-overhead-wire", type: "night", severity: "info", lines: ["T1"], stations: ["STS", "GRM"],
       title: "T1: new overhead wire at Garenmarkt",
-      summary: "Night work between Steenstraat and Garenmarkt. All trams run.",
-      body: "The overhead wire is replaced in short sections. People who live nearby may hear the work.",
-      from: "2026-12-14", to: "2027-01-22", times: "At night, after the last tram", affected: "Steenstraat - Garenmarkt",
-      alternative: "No change to your trip. The last trams run as normal.", replacement: false,
+      summary: "Last trams at 23:00. The overhead wire is replaced between Steenstraat and Garenmarkt.",
+      body: "The overhead wire is replaced in short sections. T1 finishes at 23:00 so the work can be done at night. People who live nearby may hear the work.",
+      from: "2026-12-14", to: "2027-01-22", times: "Last trams at 23:00", affected: "Steenstraat - Garenmarkt",
+      alternative: "The last trams leave at 23:00. Check the time at your stop.", replacement: false, last: "23:00",
     },
     {
       id: "molenwijk-points", type: "closure", severity: "major", lines: ["M1"], stations: ["MLW", "MZB", "SVL"],
@@ -108,19 +110,19 @@ window.RT_NOTICES = {
     },
     {
       id: "m2-suspended", type: "closure", severity: "major", lines: ["M2", "M3", "T2"], closed: ["M2"], stations: ["TRD", "BSL", "SWP", "VML", "KTP", "ABL", "MNM"],
-      title: "M2: no trains, Vossemeerlaan and Monument closed",
-      summary: "M2 does not run. Vossemeerlaan and Monument are closed. M3 runs through to Transferium Rijndijk.",
-      body: "M2 is suspended for the weekend. Vossemeerlaan and Monument are closed. M3 runs between Transferium Rijndijk and Rijnland Ziekenhuis, in place of M2 between Transferium Rijndijk and Station Westplein. Ketelplein and Ambachtslaan stay open for tram T2.",
+      title: "M2: closed for track replacement",
+      summary: "M2 is closed due to track replacement. Vossemeerlaan and Monument are closed. M3 runs through to Transferium Rijndijk.",
+      body: "M2 is closed due to track replacement. Vossemeerlaan and Monument are closed. M3 runs between Transferium Rijndijk and Rijnland Ziekenhuis, in place of M2 between Transferium Rijndijk and Station Westplein. Ketelplein and Ambachtslaan stay open for tram T2.",
       from: "2027-02-20", to: "2027-02-21", times: "All weekend", affected: "M2, Transferium Rijndijk - Monument",
       alternative: "Take M3 between Transferium Rijndijk and Station Westplein. For Ketelplein and Ambachtslaan, change at Brielselaan and take tram T2. From Ketelplein or Ambachtslaan, take T2 to Brielselaan and change to M3. Vossemeerlaan and Monument are closed.", replacement: false,
     },
     {
       id: "m3-rail-grinding", type: "night", severity: "info", lines: ["M3"], stations: ["HLP", "LSB"],
       title: "M3: rail grinding at Leidsebuurt",
-      summary: "Night work between Haarlemmerplein and Leidsebuurt. All trains run.",
-      body: "Grinding makes the rails smooth again, so that trains make less noise. The work itself can be heard nearby.",
-      from: "2027-04-05", to: "2027-04-09", times: "At night, after the last train", affected: "Haarlemmerplein - Leidsebuurt",
-      alternative: "No change to your trip. The last trains run as normal.", replacement: false,
+      summary: "Last trains at 20:00. The rails are ground between Haarlemmerplein and Leidsebuurt.",
+      body: "Grinding makes the rails smooth again, so that trains make less noise. On these four evenings M3 finishes at 20:00. The work itself can be heard nearby.",
+      from: "2027-04-05", to: "2027-04-09", times: "Last trains at 20:00", affected: "Haarlemmerplein - Leidsebuurt",
+      alternative: "The last trains leave at 20:00. Check the time at your stop.", replacement: false, last: "20:00",
     },
     {
       id: "t2-overhead-wire", type: "closure", severity: "major", lines: ["T2"], stations: ["MDW", "HDL", "STP"],
@@ -149,18 +151,18 @@ window.RT_NOTICES = {
     {
       id: "stadhuis-platforms", type: "station", severity: "minor", lines: ["M1"], stations: ["STH"],
       title: "Stadhuis: new platform floor",
-      summary: "The platform floor is replaced in sections. All trains still stop.",
-      body: "Part of each platform is fenced off, so there is less room to wait. The lift stays open.",
+      summary: "The platform floor is replaced in sections. All trains still stop. During the renewal works, trains may stop at different positions on the platform.",
+      body: "Part of each platform is fenced off, so there is less room to wait. During the renewal works, trains may stop at different positions on the platform. The lift stays open.",
       from: "2027-08-02", to: "2027-09-10", times: "All day", affected: "Platforms at Stadhuis",
-      alternative: "Spread out along the platform, or use Garenmarkt if it is busy.", replacement: false,
+      alternative: "Trains may stop at different positions on the platform. Spread out along the platform, or use Garenmarkt if it is busy.", replacement: false,
     },
     {
       id: "blaak-platform", type: "station", severity: "minor", lines: ["RR1"], stations: ["BLK"],
       title: "Station Blaak: platform roof",
-      summary: "The roof above the RR1 platforms is renewed. All trains still stop.",
-      body: "There is less shelter during the work. The T2 tram stop is not affected.",
+      summary: "The roof above the RR1 platforms is renewed. All trains still stop. During the renewal works, trains may stop at different positions on the platform.",
+      body: "There is less shelter during the work. During the renewal works, trains may stop at different positions on the platform. The T2 tram stop is not affected.",
       from: "2027-10-04", to: "2027-10-29", times: "All day", affected: "RR1 platforms at Station Blaak",
-      alternative: "No change to your trip. Follow the signs to the open part of the platform.", replacement: false,
+      alternative: "Trains may stop at different positions on the platform. Follow the signs to the open part of the platform.", replacement: false,
     },
   ],
 };

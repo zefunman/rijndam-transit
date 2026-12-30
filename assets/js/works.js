@@ -33,7 +33,7 @@
   /** The title without the line in front, for places that show the badge. */
   const title = (w) => { const s = w.title.replace(/^[MTR]+\d( and [MTR]+\d)*: /, ""); return s.charAt(0).toUpperCase() + s.slice(1); };
   const vehicles = (w) => { const m = new Set(w.lines.map((l) => RT.lines[l].mode)); return m.size === 1 && m.has("tram") ? "trams" : "trains"; };
-  const kind = (w) => ({ closure: `No ${vehicles(w)} on a section`, reduced: `Fewer ${vehicles(w)}`, station: "Station works", night: `Night work, all ${vehicles(w)} run` })[w.type] || "Works";
+  const kind = (w) => ({ closure: `No ${vehicles(w)} on a section`, reduced: `Fewer ${vehicles(w)}`, station: "Station works", night: w.last ? `Last ${vehicles(w)} at ${w.last}` : `Night work, all ${vehicles(w)} run` })[w.type] || "Works";
   const short = (w) => ({ closure: `No ${vehicles(w)}`, reduced: `Fewer ${vehicles(w)}`, station: "Station", night: "Night" })[w.type] || "Works";
   const badges = (lines, link) => `<span class="badges">${lines.map((l) => RT.badge(l, { link })).join("")}</span>`;
   const fits = (w) => w.lines.some((l) => (filter.line ? l === filter.line : filter.mode === "all" || RT.lines[l].mode === filter.mode));
@@ -107,7 +107,7 @@
   /* ---------------------------------------------------------------- draw */
   function draw() {
     const today = (drawnDay = RT.clock().day), W = RT.works(), current = W.current.filter(fits), upcoming = W.upcoming.filter(fits), past = W.past.filter(fits).reverse(), s = scope();
-    const changes = (w) => w.type === "closure" || w.type === "reduced", next = upcoming.find(changes), cuts = current.filter(changes);
+    const changes = (w) => w.type === "closure" || w.type === "reduced" || !!w.last, next = upcoming.find(changes), cuts = current.filter(changes);
     $("overview").textContent = (cuts.length ? `Today: ${cuts.map((w) => w.summary).join(" ")}` : `No works change the service${s} today.`) + (next ? ` Next, ${range(next).replace("&ndash;", "to")}: ${next.summary}` : "");
     list($("current"), current, "current", today, `No works${s} today.`);
     list($("upcoming"), upcoming, "upcoming", today, `No works are planned${s}. New works are listed here when the dates are known.`);

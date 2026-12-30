@@ -52,7 +52,7 @@
 
   /* ---------------------------------------------------------------- parts */
   function boardRow(line, sec, works) {
-    const s = RT.lineStatus(line), h = hours[line], bad = s.alerts.find((a) => a.severity === s.level), planned = works.find((w) => w.lines.includes(line) && (w.type === "closure" || w.type === "reduced"));
+    const s = RT.lineStatus(line), h = hours[line], bad = s.alerts.find((a) => a.severity === s.level), planned = works.find((w) => w.lines.includes(line) && (w.type === "closure" || w.type === "reduced" || w.last));
     let pill, extra = "";
     if (s.level !== "good") {
       pill = `<a class="pill ${s.level}" href="#${esc(bad.id)}">${s.level === "major" ? "Major delays" : "Minor delays"}</a>`;
@@ -113,7 +113,7 @@
     const running = codes.filter((l) => hours[l] && c.sec >= hours[l].from && c.sec <= hours[l].to);
     $("updated").textContent = RT.now().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-    const cuts = (w) => w.type === "closure" || w.type === "reduced", row = (lines) => `<span class="badges">${lines.map((l) => RT.badge(l)).join("")}</span>`;
+    const cuts = (w) => w.type === "closure" || w.type === "reduced" || !!w.last, row = (lines) => `<span class="badges">${lines.map((l) => RT.badge(l)).join("")}</span>`;
     works.sort((a, b) => cuts(b) - cuts(a));
     const badLines = codes.filter((l) => bad.some((a) => a.lines.includes(l))), cutLines = codes.filter((l) => works.some((w) => cuts(w) && w.lines.includes(l)));
     const rest = badLines.length + cutLines.length < codes.length ? `<span class="rest">Good service on other lines</span>` : "";
@@ -129,7 +129,7 @@
     const now = bad.filter(fits).sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "major" ? -1 : 1));
     const scope = filter.line ? `on ${RT.lineName(filter.line)}` : filter.mode === "all" ? "" : `on the ${filter.mode === "rail" ? "regional rail" : filter.mode} network`;
     sync($("now"), now.length ? now.map((n) => ({ key: n.id, html: incident(n) }))
-      : [{ key: "none", html: `<div class="card good-state">${TICK}<div><p><strong>No disruptions ${scope || "now"}</strong></p><p class="muted">${running.some(shown) ? (works.some((w) => fits(w) && (w.type === "closure" || w.type === "reduced")) ? "There are planned works today: see below." : "Everything runs to the timetable.") : "There is no service at this time of night."}</p></div></div>` }]);
+      : [{ key: "none", html: `<div class="card good-state">${TICK}<div><p><strong>No disruptions ${scope || "now"}</strong></p><p class="muted">${running.some(shown) ? (works.some((w) => fits(w) && (w.type === "closure" || w.type === "reduced" || w.last)) ? "There are planned works today: see below." : "Everything runs to the timetable.") : "There is no service at this time of night."}</p></div></div>` }]);
 
     const today = works.filter(fits);
     $("works-section").hidden = !today.length;
