@@ -109,12 +109,12 @@ window.RT_NOTICES = {
       alternative: "Between Molenwijk and Centraal Station, take RR1. For Muziekbuurt, take the replacement bus from Molenwijk or Simvlietlaan.", replacement: true,
     },
     {
-      id: "m2-suspended", type: "closure", severity: "major", lines: ["M2", "T2"], stations: ["SWP", "VML", "KTP", "ABL", "MNM", "BSL"],
-      title: "M2: track replacement between Station Westplein and Monument",
-      summary: "No M2 trains between Station Westplein and Monument. M2 runs between Transferium Rijndijk and Station Westplein. Vossemeerlaan and Monument are closed.",
-      body: "The track on this 1980s branch is replaced. M2 runs between Transferium Rijndijk and Station Westplein. Vossemeerlaan and Monument are closed. Ketelplein and Ambachtslaan stay open for tram T2. The track between Centraal Station and Transferium Rijndijk is not part of this work.",
-      from: "2027-02-20", to: "2027-02-21", times: "All weekend", affected: "Station Westplein - Monument",
-      alternative: "M2 runs between Transferium Rijndijk and Station Westplein. For Ketelplein and Ambachtslaan, change at Brielselaan and take tram T2. Take the replacement bus between Station Westplein and Monument. It stops at Vossemeerlaan.", replacement: true,
+      id: "m2-suspended", type: "closure", severity: "major", lines: ["M2", "M3", "T2"], closed: ["M2"], stations: ["TRD", "BSL", "SWP", "VML", "KTP", "ABL", "MNM"],
+      title: "M2: closed for track replacement",
+      summary: "M2 is closed due to track replacement. Vossemeerlaan and Monument are closed. M3 runs through to Transferium Rijndijk.",
+      body: "M2 is closed due to track replacement. Vossemeerlaan and Monument are closed. M3 runs between Transferium Rijndijk and Rijnland Ziekenhuis, in place of M2 between Transferium Rijndijk and Station Westplein. Ketelplein and Ambachtslaan stay open for tram T2.",
+      from: "2027-02-20", to: "2027-02-21", times: "All weekend", affected: "M2, Transferium Rijndijk - Monument",
+      alternative: "Take M3 between Transferium Rijndijk and Station Westplein. For Ketelplein and Ambachtslaan, change at Brielselaan and take tram T2. From Ketelplein or Ambachtslaan, take T2 to Brielselaan and change to M3. Vossemeerlaan and Monument are closed.", replacement: false,
     },
     {
       id: "m3-rail-grinding", type: "night", severity: "info", lines: ["M3"], stations: ["HLP", "LSB"],
