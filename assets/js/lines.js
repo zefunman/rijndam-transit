@@ -36,7 +36,7 @@
 
   /* ------------------------------------------------------------------ one line */
   function page() {
-    const l = RT.lines[line], words = S.words(line), dirs = S.directions(line), sections = S.sections(line);
+    const l = RT.lines[line], words = S.words(line), dirs = S.directions(line);
     const Many = words[1][0].toUpperCase() + words[1].slice(1);
     document.title = `${l.title} - ${RT.net.agency}`;
     main.innerHTML = `
@@ -116,21 +116,21 @@
         let e = layer.querySelector(`[data-id=${id}]`);
         if (!e) { e = RT.el(`span.ln-train.${down ? "is-down" : "is-up"}`, { "data-id": id, html: '<svg viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="7.5"/><path d="M4 6.2h8L8 11.6z"/></svg>' }); layer.append(e); }
         e.style.top = `${y[a.loc] + (f ? (y[b.loc] - y[a.loc]) * f : 0)}px`;
-        e.title = `${words[0]} ${p.trip.no} to ${name(p.trip.dest)}, next ${name(p.next.loc)} ${RT.hm(p.eta)}, ${RT.delayText(p.delay).toLowerCase()}`;
+        const nextK = p.trip.stops.findIndex((s) => s.loc === p.next.loc);
+        const nextAt = RT.pending(p.trip, nextK, sec) ? "time not known yet" : RT.hm(p.eta);
+        e.title = `${words[0]} ${p.trip.no} to ${name(p.trip.dest)}, next ${name(p.next.loc)} ${nextAt}, ${RT.delayText(p.delay).toLowerCase()}`;
       }
       for (const e of [...layer.children]) if (!seen.has(e.dataset.id)) e.remove();
       const total = n.reduce((a, b) => a + b, 0);
       S.put(main.querySelector("#ln-count"), total ? `Arrows show the ${words[1]} now: ${dirs.map((d, i) => `${n[i] || "none"} towards ${esc(name(d.dest))}`).join(", ")}.` : `No ${words[1]} on the line at the moment.`);
     }
 
-    /* how often, per period and direction, and per part of the line if they differ */
+    /* how often: rush hour and off-peak, with the shortest and longest wait on the line */
     function frequency() {
       const cell = (f) => `<td><span class="${f.none ? "muted" : "ln-freq"}">${esc(f.text)}</span>${f.note ? `<span class="small muted">${esc(f.note)}</span>` : ""}</td>`;
-      const when = (from, to, i) => (i === 0 ? `Until ${RT.hm(to)}` : i === S.PERIODS.length - 1 ? `From ${RT.hm(from)}` : `${RT.hm(from)} – ${RT.hm(to)}`);
       return `<div class="table-scroll"><table class="ln-often"><thead><tr><th scope="col">${esc(RT.info.days)}</th>${dirs.map((d) => `<th scope="col">Towards ${esc(name(d.dest))}</th>`).join("")}</tr></thead>
-        ${sections.map((x) => `<tbody>${sections.length > 1 ? `<tr class="ln-part"><th colspan="${dirs.length + 1}" scope="rowgroup">${esc(name(x.a))} – ${esc(name(x.b))}</th></tr>` : ""}
-          ${S.PERIODS.map(([title, from, to], i) => `<tr><th scope="row">${title}<span class="small muted">${when(from, to, i)}</span></th>${dirs.map((d) => cell(S.frequency(S.sectionTimes(d, x), from, to, words))).join("")}</tr>`).join("")}</tbody>`).join("")}</table></div>
-        <p class="small muted ln-foot">Times are for the first station of ${sections.length > 1 ? "each part of the line, in the direction of travel" : "each direction"}.</p>`;
+        <tbody>${S.bands().map((band) => `<tr><th scope="row">${esc(band.title)}<span class="small muted">${esc(band.when)}</span></th>${dirs.map((d) => cell(S.bandFrequency(d, band.windows, words))).join("")}</tr>`).join("")}</tbody></table></div>
+        <p class="small muted ln-foot">The range is the shortest and longest wait at any station, including branches and trains that end early.</p>`;
     }
 
     function firstLast() {

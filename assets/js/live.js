@@ -88,6 +88,7 @@
     legend(); frameMap();
     if (other) resetView(true); else setCam();
     for (const t of trains.values()) t.p = t.angle = null;
+    drawHalos();
   }
   /** The size of the whole map: the drawing, and what the names need beyond it. On a small map only names that fit are kept. */
   function frameMap() {
@@ -243,6 +244,7 @@
     const lines = linesOf[kind];
     $("map-legend").innerHTML = `<li><svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true"><circle class="train-body" r="7.5" fill="${colour}"/><path class="train-arrow" d="${ARROW}" fill="#fff"/></svg>Train</li>
       <li><svg width="24" height="16" viewBox="-12 -8 24 16" aria-hidden="true"><g class="train-late"><rect x="-10.5" y="-7" width="21" height="14" rx="4"/><text y="3.8">+4</text></g></svg>Minutes late</li>
+      <li><svg width="16" height="16" viewBox="-8 -8 16 16" aria-hidden="true"><circle class="delay-halo" r="6.2"/></svg>Affected station</li>
       ${styles.has("rush") ? `<li>${track("4 2.6", "butt")}Rush hours</li>` : ""}${styles.has("weekend") ? `<li>${track(".01 6.6", "round")}Weekends and holidays</li>` : ""}`;
   }
 
@@ -389,7 +391,38 @@
     const msg = $("map-message"), n = mine.length ? null : nextStart(codes);
     msg.hidden = !n;
     if (n) setText(msg, `No ${noun(codes, 2)} ${line ? `on ${line} ` : ""}are running now. The ${n.first ? "first" : "next"} ${noun(codes, 1)} leaves ${name(n.trip.origin)} at ${RT.hm(n.at)}.`);
-    updatePanel(); mark(); follow();
+    updatePanel(); mark(); follow(); drawHalos();
+  }
+
+  /** Stations named by a delay or a line disruption that is going on now, on the lines in view. */
+  function affectedStations() {
+    const codes = new Set(shownLines()), out = new Set();
+    const take = (item) => {
+      if (!(item.lines || []).some((l) => codes.has(l))) return;
+      if (!item.simulated && item.severity !== "major" && item.severity !== "minor") return;
+      for (const loc of item.stations || []) out.add(loc);
+    };
+    for (const item of RT.alerts()) take(item);
+    for (const item of RT.works().current) if (item.type === "closure" || item.type === "reduced") take(item);
+    return out;
+  }
+  /** An orange circle around each affected station node. */
+  function drawHalos() {
+    if (!map) return;
+    const want = affectedStations();
+    for (const g of map.svg.querySelectorAll(".map-station")) {
+      const loc = g.dataset.loc, on = want.has(loc), halo = g.querySelector(".delay-halo");
+      const label = `${name(loc)}${on ? ", affected" : ""}`;
+      if (g.getAttribute("aria-label") !== label) g.setAttribute("aria-label", label);
+      if (!on) { halo?.remove(); continue; }
+      const bar = g.querySelector(".stop-bar"), dot = g.querySelector(".stop-dot");
+      const x = bar ? (+bar.getAttribute("x1") + +bar.getAttribute("x2")) / 2 : +dot.getAttribute("cx");
+      const y = bar ? (+bar.getAttribute("y1") + +bar.getAttribute("y2")) / 2 : +dot.getAttribute("cy");
+      const r = bar ? Math.hypot(+bar.getAttribute("x2") - +bar.getAttribute("x1"), +bar.getAttribute("y2") - +bar.getAttribute("y1")) / 2 + 6.5 : 8.5;
+      const circle = halo || svg("circle", { class: "delay-halo" });
+      circle.setAttribute("cx", x); circle.setAttribute("cy", y); circle.setAttribute("r", r.toFixed(2));
+      if (!halo) g.insertBefore(circle, g.firstChild);
+    }
   }
 
   /* ------------------------------------------------------------------ panel */
@@ -441,7 +474,9 @@
     const c = RT.clock(), pos = now.find((p) => p.trip === trip), calls = refs.calls, end = calls.length - 1, sec = c.sec;
     const run = RT.run(trip), delay = pos ? pos.delay : RT.delay(trip, sec), before = !pos && sec < run[0].dep, over = !pos && !before;
     const planned = (i) => (i === end ? calls[i].arr : calls[i].dep);
-    const due = (i) => { const stop = run[trip.stops.indexOf(calls[i])]; return i === end ? stop.arr : stop.dep; };
+    const stopAt = (i) => trip.stops.indexOf(calls[i]);
+    const due = (i) => { const stop = run[stopAt(i)]; return i === end ? stop.arr : stop.dep; };
+    const pending = (i) => RT.pending(trip, stopAt(i), sec);
     const next = pos ? calls.indexOf(pos.next) : before ? 0 : end + 1, stands = pos && pos.stopped && calls[next] && calls[next].loc === pos.a;
     const ended = over || (stands && next === end);
     // Of the stops behind the train only the last one shows, until asked for the others
@@ -452,17 +487,17 @@
     setText(refs.pill, pillText); if (refs.pill.className !== pillClass) refs.pill.className = pillClass;
 
     let text;
-    if (before) text = `Leaves ${name(trip.origin)} at ${RT.hm(due(0))}, ${inTime(due(0) - sec, "leaving now")}.`;
+    if (before) text = pending(0) ? `Leaves ${name(trip.origin)}. Departure time not known yet.` : `Leaves ${name(trip.origin)} at ${RT.hm(due(0))}, ${inTime(due(0) - sec, "leaving now")}.`;
     else if (over) text = `Arrived at ${name(trip.dest)} at ${RT.hm(leftAt(trip, end))}.`;
-    else if (stands) text = next === end ? `Has arrived at ${name(trip.dest)}.` : `At ${name(pos.a)}. Leaves at ${RT.hm(due(next))}.`;
-    else text = `Next stop ${name(pos.next.loc)} at ${RT.hm(due(next))}, ${inTime(pos.eta - sec, "arriving now")}.`;
+    else if (stands) text = next === end ? `Has arrived at ${name(trip.dest)}.` : pending(next) ? `At ${name(pos.a)}. Departure time not known yet.` : `At ${name(pos.a)}. Leaves at ${RT.hm(due(next))}.`;
+    else text = pending(next) ? `Next stop ${name(pos.next.loc)}. Arrival time not known yet.` : `Next stop ${name(pos.next.loc)} at ${RT.hm(due(next))}, ${inTime(pos.eta - sec, "arriving now")}.`;
     setText(refs.state, text);
 
     refs.rows.forEach((tr, i) => {
-      const past = i < next, here = !!stands && i === next, cls = past ? "is-past" : here ? "is-here" : "", when = past ? leftAt(trip, i) : due(i), td = tr.children[2];
+      const past = i < next, here = !!stands && i === next, cls = past ? "is-past" : here ? "is-here" : "", open = !past && pending(i), when = past ? leftAt(trip, i) : due(i), td = tr.children[2];
       if (tr.className !== cls) tr.className = cls;
       here ? tr.setAttribute("aria-current", "step") : tr.removeAttribute("aria-current");
-      setText(td, RT.hm(when)); td.classList.toggle("late", when - planned(i) >= LATE);
+      setText(td, open ? "-" : RT.hm(when)); td.classList.toggle("late", !open && when - planned(i) >= LATE);
     });
     // The mark stands at a stop, or as far between two stops as the train is
     const on = stands ? next : pos ? next - 1 : -1;
@@ -482,18 +517,23 @@
     refs.ended = ended; refs.end.hidden = !ended;
   }
 
+  /** True while a delay or line disruption now names this station. */
+  function stationAffected(loc) {
+    const named = (item) => (item.stations || []).includes(loc) && (item.simulated || item.severity === "major" || item.severity === "minor");
+    return RT.alerts().some(named) || RT.works().current.some((item) => (item.type === "closure" || item.type === "reduced") && named(item));
+  }
   function stationPanel(loc) {
-    const c = RT.clock(), deps = RT.departures(loc, { limit: 9, horizon: 3 * 3600, live: true });
+    const c = RT.clock(), plain = stationAffected(loc), deps = RT.departures(loc, { limit: 9, horizon: 3 * 3600, live: true }).sort((a, b) => (plain ? a.sched - b.sched : a.expected - b.expected));
     refs.none.hidden = deps.length > 0;
-    if (!deps.length) { const later = RT.departures(loc, { limit: 1, horizon: DAY, live: true })[0]; setText(refs.none, later ? `Nothing leaves here in the next 3 hours. The first departure is at ${RT.hm(later.expected)}, to ${name(later.dest)}.` : "No departures from here in this timetable."); }
+    if (!deps.length) { const later = RT.departures(loc, { limit: 1, horizon: DAY, live: true })[0]; setText(refs.none, later ? `Nothing leaves here in the next 3 hours. The first departure is ${!plain && later.pending ? "to" : `at ${RT.hm(plain ? later.sched : later.expected)}, to`} ${name(later.dest)}.` : "No departures from here in this timetable."); }
     sync(refs.list, deps, (d) => `${d.trip.id} ${d.sched}`, (d) => {
       const today = d.sched === d.trip.stops[d.k].dep, kids = [badgeNode(d.line), el("span.dep-to", {}, name(d.dest)), el("span.dep-in"), el("span.dep-sub"), el("span.dep-at")];
       return el("li", {}, today ? el("button.dep", { type: "button", onclick: () => choose({ trip: d.trip }, "panel") }, kids) : el("div.dep", {}, kids));
     }, (li, d) => {
-      const [, , left, sub, at] = li.firstChild.children, wait = d.expected - c.sec;
-      setText(left, wait < 30 ? "Now" : RT.duration(Math.max(60, wait))); setText(at, RT.hm(d.expected));
-      setText(sub, `${d.delay >= LATE ? `${RT.delayText(d.delay)}, planned ${RT.hm(d.sched)}` : "On time"}${d.track ? `, platform ${d.track}` : ""}`);
-      at.classList.toggle("late", d.delay >= LATE);
+      const [, , left, sub, at] = li.firstChild.children, when = plain ? d.sched : d.expected, wait = when - c.sec;
+      setText(left, !plain && d.pending ? "-" : wait < 30 ? "Now" : RT.duration(Math.max(60, wait))); setText(at, !plain && d.pending ? "-" : RT.hm(when));
+      setText(sub, plain ? (d.track ? `Platform ${d.track}` : "") : `${d.pending ? (d.delay >= LATE ? `${RT.delayText(d.delay)}, planned ${RT.hm(d.sched)}` : `Delayed, planned ${RT.hm(d.sched)}`) : d.delay >= LATE ? `${RT.delayText(d.delay)}, planned ${RT.hm(d.sched)}` : "On time"}${d.track ? `, platform ${d.track}` : ""}`);
+      at.classList.toggle("late", !plain && !d.pending && d.delay >= LATE);
     });
   }
 
