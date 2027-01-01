@@ -403,7 +403,7 @@
       refs = { sum: el("p"), title: el("h2", { tabindex: "-1" }), list: el("ul.panel-list"), firstTitle: el("h3"), first: el("ul.panel-list") };
       panel.replaceChildren(refs.title, refs.sum, refs.list, refs.firstTitle, refs.first, el("p.panel-links", {}, el("a", { href: "alerts.html" }, "Service status")), el("p.muted.small", {}, "Choose a train or a station on the map for its times."));
     } else if (chosen.trip) {
-      const t = chosen.trip, calls = t.stops.filter((s) => s.calls);
+      const t = chosen.trip, run = RT.run(t), calls = t.stops.filter((s, i) => run[i].calls);
       refs = { calls, pill: el("span.pill"), state: el("p"), end: el("div.note", { hidden: true }), all: false, more: el("button.btn.small.stop-more", { type: "button", hidden: true, "aria-expanded": "false", onclick: () => { refs.all = !refs.all; refs.more.setAttribute("aria-expanded", String(refs.all)); updatePanel(); } }), here: el("span.here-mark", { html: `<svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><circle class="train-body" cx="8" cy="8" r="7.5" fill="${RT.lines[t.line].color}"/><path class="train-arrow" d="M4 6.2h8L8 11.6z" fill="${RT.lines[t.line].text}"/></svg>` }) };
       refs.rows = calls.map((s, i) => el("tr", {}, el("td.stop", { html: RT.stationLink(s.loc) }), el("td.t.num", {}, RT.hm(i === calls.length - 1 ? s.arr : s.dep)), el("td.t.num")));
       panel.replaceChildren(head(badgeNode(t.line), `To ${name(t.dest)}`), el("p.row", {}, el("span", {}, `${Noun([t.line], 1)} ${t.no}`), refs.pill), refs.state, refs.end, refs.more,
@@ -436,11 +436,12 @@
   }
 
   /** When a train that has been at a stop left it: the delay it had then. */
-  const leftAt = (trip, sched) => { let t = sched; for (let i = 0; i < 4; i++) t = sched + RT.delay(trip, t); return t; };
+  const leftAt = (trip, i) => { const stops = RT.run(trip), calls = trip.stops.filter((s) => s.calls), stop = stops[trip.stops.indexOf(calls[i])]; return i === calls.length - 1 ? stop.arr : stop.dep; };
   function tripPanel(trip) {
     const c = RT.clock(), pos = now.find((p) => p.trip === trip), calls = refs.calls, end = calls.length - 1, sec = c.sec;
-    const delay = pos ? pos.delay : RT.delay(trip, sec), before = !pos && sec < trip.start + delay, over = !pos && !before;
+    const run = RT.run(trip), delay = pos ? pos.delay : RT.delay(trip, sec), before = !pos && sec < run[0].dep, over = !pos && !before;
     const planned = (i) => (i === end ? calls[i].arr : calls[i].dep);
+    const due = (i) => { const stop = run[trip.stops.indexOf(calls[i])]; return i === end ? stop.arr : stop.dep; };
     const next = pos ? calls.indexOf(pos.next) : before ? 0 : end + 1, stands = pos && pos.stopped && calls[next] && calls[next].loc === pos.a;
     const ended = over || (stands && next === end);
     // Of the stops behind the train only the last one shows, until asked for the others
@@ -451,14 +452,14 @@
     setText(refs.pill, pillText); if (refs.pill.className !== pillClass) refs.pill.className = pillClass;
 
     let text;
-    if (before) text = `Leaves ${name(trip.origin)} at ${RT.hm(trip.start + delay)}, ${inTime(trip.start + delay - sec, "leaving now")}.`;
-    else if (over) text = `Arrived at ${name(trip.dest)} at ${RT.hm(leftAt(trip, planned(end)))}.`;
-    else if (stands) text = next === end ? `Has arrived at ${name(trip.dest)}.` : `At ${name(pos.a)}. Leaves at ${RT.hm(planned(next) + delay)}.`;
-    else text = `Next stop ${name(pos.next.loc)} at ${RT.hm(planned(next) + delay)}, ${inTime(pos.eta - sec, "arriving now")}.`;
+    if (before) text = `Leaves ${name(trip.origin)} at ${RT.hm(due(0))}, ${inTime(due(0) - sec, "leaving now")}.`;
+    else if (over) text = `Arrived at ${name(trip.dest)} at ${RT.hm(leftAt(trip, end))}.`;
+    else if (stands) text = next === end ? `Has arrived at ${name(trip.dest)}.` : `At ${name(pos.a)}. Leaves at ${RT.hm(due(next))}.`;
+    else text = `Next stop ${name(pos.next.loc)} at ${RT.hm(due(next))}, ${inTime(pos.eta - sec, "arriving now")}.`;
     setText(refs.state, text);
 
     refs.rows.forEach((tr, i) => {
-      const past = i < next, here = !!stands && i === next, cls = past ? "is-past" : here ? "is-here" : "", when = past ? leftAt(trip, planned(i)) : planned(i) + delay, td = tr.children[2];
+      const past = i < next, here = !!stands && i === next, cls = past ? "is-past" : here ? "is-here" : "", when = past ? leftAt(trip, i) : due(i), td = tr.children[2];
       if (tr.className !== cls) tr.className = cls;
       here ? tr.setAttribute("aria-current", "step") : tr.removeAttribute("aria-current");
       setText(td, RT.hm(when)); td.classList.toggle("late", when - planned(i) >= LATE);
@@ -468,7 +469,7 @@
     if (on < 0) refs.here.remove();
     else {
       const cell = refs.rows[on].children[0]; if (refs.here.parentNode !== cell) cell.append(refs.here);
-      const a = calls[on], b = calls[on + 1], f = stands || !b ? 0 : Math.min(0.95, Math.max(0.05, (sec - delay - a.dep) / Math.max(1, b.arr - a.dep)));
+      const a = run[trip.stops.indexOf(calls[on])], b = calls[on + 1] && run[trip.stops.indexOf(calls[on + 1])], f = stands || !b ? 0 : Math.min(0.95, Math.max(0.05, (sec - a.dep) / Math.max(1, b.arr - a.dep)));
       refs.here.style.setProperty("--p", f.toFixed(2));
     }
 
@@ -491,7 +492,7 @@
     }, (li, d) => {
       const [, , left, sub, at] = li.firstChild.children, wait = d.expected - c.sec;
       setText(left, wait < 30 ? "Now" : RT.duration(Math.max(60, wait))); setText(at, RT.hm(d.expected));
-      setText(sub, `${d.delay >= LATE ? `${RT.delayText(d.delay)}, planned ${RT.hm(d.sched)}` : "On time"}${d.track ? `, track ${d.track}` : ""}`);
+      setText(sub, `${d.delay >= LATE ? `${RT.delayText(d.delay)}, planned ${RT.hm(d.sched)}` : "On time"}${d.track ? `, platform ${d.track}` : ""}`);
       at.classList.toggle("late", d.delay >= LATE);
     });
   }

@@ -125,7 +125,7 @@
     return `<span class="pill good">Good service</span>${alerts.length ? ` <span class="pill info">Notice</span>` : ""}`;
   };
   const shortDate = (key) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
-  const span = (n) => (n.simulated ? `Since ${RT.hm(n.from)}. Expected to clear by ${RT.hm(n.to)}.` : n.from && n.to ? (n.from === n.to ? shortDate(n.from) : `${shortDate(n.from)} to ${shortDate(n.to)}`) : n.from ? `From ${shortDate(n.from)}` : "");
+  const span = (n) => (n.simulated ? `Since ${RT.hm(n.from)}.` : n.from && n.to ? (n.from === n.to ? shortDate(n.from) : `${shortDate(n.from)} to ${shortDate(n.to)}`) : n.from ? `From ${shortDate(n.from)}` : "");
   const text = (n) => { const t = n.summary || n.text || n.body || ""; return Array.isArray(t) ? t.join(" ") : t; };
   /** For a line: everything about it. For a station: what is about that station, its whole lines, or delays on them.
    *  A closure, reduced service, or early close is shown at every station on the lines whose service changes. */

@@ -96,7 +96,7 @@
       groups = line ? ways.filter((w) => w.l === line).map((w) => ({ title: `Towards ${name(w.dir.dest)}`, icon: "", words: S.words(line), get: (o) => RT.departures(loc, { ...o, line, limit: 200 }).filter((d) => w.dir.trips.includes(d.trip)).slice(0, o.limit) }))
         : networks.filter((g) => ways.some((w) => g.lines.includes(w.l))).map((g) => ({ title: g.title, icon: RT.modeIcon(g.mode, 18), words: S.words(g.lines[0]), get: (o) => RT.departures(loc, { ...o, mode: g.mode }) }));
       box.innerHTML = groups.map((g, i) => `<h3 id="st-g${i}">${g.icon} ${esc(g.title)}</h3>
-          <table class="st-table" aria-labelledby="st-g${i}"><thead><tr><th scope="col">Time</th><th scope="col">Line</th><th scope="col">Destination</th><th scope="col">Track</th><th scope="col">${esc(g.words[0][0].toUpperCase() + g.words[0].slice(1))}</th><th scope="col">Status</th><th scope="col">Leaves in</th></tr></thead><tbody></tbody></table>
+          <table class="st-table" aria-labelledby="st-g${i}"><thead><tr><th scope="col">Time</th><th scope="col">Line</th><th scope="col">Destination</th><th scope="col">Platform</th><th scope="col">${esc(g.words[0][0].toUpperCase() + g.words[0].slice(1))}</th><th scope="col">Status</th><th scope="col">Leaves in</th></tr></thead><tbody></tbody></table>
           <p class="muted st-none" hidden></p>`).join("") || `<p class="muted">${esc(closed(line || st.lines[0]) ? `${line || st.lines[0]} calls here on weekends and holidays only.` : "There are no departures from here.")}</p>`;
       tabs.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.line === line)));
       more.hidden = !groups.length;
@@ -111,7 +111,7 @@
         S.put(body, list.map((d) => {
           const late = d.delay >= 60;
           return `<tr><td class="st-time num">${late ? `<span class="struck"><span class="sr-only">Planned </span>${RT.hm(d.sched)}</span> <strong><span class="sr-only">expected </span>${RT.hm(d.expected)}</strong>` : `<strong>${RT.hm(d.sched)}</strong>`}</td>
-            <td class="st-line">${RT.badge(d.line)}</td><td class="st-dest">${esc(name(d.dest))}</td><td class="st-track">${d.track ? `<span class="st-word">Track </span>${esc(d.track)}` : `<span class="st-dash" aria-hidden="true">–</span><span class="sr-only">not announced</span>`}</td>
+            <td class="st-line">${RT.badge(d.line)}</td><td class="st-dest">${esc(name(d.dest))}</td><td class="st-track">${d.track ? `<span class="st-word">Platform </span>${esc(d.track)}` : `<span class="st-dash" aria-hidden="true">–</span><span class="sr-only">not announced</span>`}</td>
             <td class="st-train muted"><span class="st-word">${esc(g.words[0])} </span>${esc(d.trip.no)}</td><td class="st-status"><span class="${late ? "late" : "ontime"}">${RT.delayText(d.delay)}</span></td><td class="st-in num">${inDays(d.expected - sec)}</td></tr>`;
         }).join(""));
       });
@@ -140,7 +140,7 @@
     function museum() {
       const weekend = RT.timetableKind === "weekend";
       return `<section class="card st-museum"><h2>Transportmuseum shuttle</h2>
-        <p>A historic metro train runs between Noordvliet and the Transportmuseum on the Wagenmakerstraat. The ride takes 3 minutes. At Noordvliet it leaves from track 3.</p>
+        <p>A historic metro train runs between Noordvliet and the Transportmuseum on the Wagenmakerstraat. The ride takes 3 minutes. At Noordvliet it leaves from platform 3.</p>
         ${weekend ? `<p>There is no shuttle on weekends and holidays.</p>` : ""}
         <ul class="st-park-list"><li>Weekdays, every 20 minutes<ul><li>From Noordvliet: 09:10 to 18:10</li><li>From the Transportmuseum: 09:05 to 18:05</li></ul></li><li>Weekends and holidays: no service</li></ul></section>`;
     }

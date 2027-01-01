@@ -105,7 +105,7 @@
       for (const li of box.querySelectorAll("li[data-loc]")) y[li.dataset.loc] = li.getBoundingClientRect().top - top + 14;
       for (const p of RT.positions(sec)) {
         if (p.line !== line) continue;
-        const stops = p.trip.stops, at = sec - p.delay, k = Math.max(0, stops.findIndex((s) => s.loc === p.a)), on = (s) => s.calls && s.loc in y;
+        const stops = RT.run(p.trip), at = sec, k = Math.max(0, stops.findIndex((s) => s.loc === p.a)), on = (s) => s.calls && s.loc in y;
         let i = k, j = k + 1;
         while (i > 0 && !on(stops[i])) i--;
         while (j < stops.length - 1 && !on(stops[j])) j++;

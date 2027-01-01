@@ -31,7 +31,7 @@
   $("swap").addEventListener("click", () => { const a = from.value, b = to.value; from.set(b, true); to.set(a, true); if (asked && a && b) submit(); });
   $("planner").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
   function submit() {
-    if (!asked && (!from.value || !to.value)) result.innerHTML = '<p class="card empty-state">Enter two stations to see the best trips, with times, tracks and changes.</p>';
+    if (!asked && (!from.value || !to.value)) result.innerHTML = '<p class="card empty-state">Enter two stations to see the best trips, with times, platforms and changes.</p>';
     if (!from.value) return complain($("from").value.trim() ? "Choose a station from the list to travel from." : "Enter where you travel from.", $("from"));
     if (!to.value) return complain($("to").value.trim() ? "Choose a station from the list to travel to." : "Enter where you travel to.", $("to"));
     if (from.value === to.value) return complain("Choose two different stations.", $("to"));
@@ -65,12 +65,12 @@
   }
 
   /** The delay of a leg, known only for trains of today that leave within three hours. */
-  function delayOf(leg, live, now) { return live && leg.dep - now < 3 * 3600 ? RT.delay(leg.trip, now) : 0; }
+  function delayOf(leg, live, now, end) { return live && leg.dep - now < 3 * 3600 ? RT.stopDelay(leg.trip, end ? leg.b : leg.a) : 0; }
   /** Adds what is known now: expected times, and changes that will not work out. */
   function withDelays(o, today, now) {
-    const live = o.day === today && o.shift === 0, late = o.legs.map((l) => delayOf(l, live, now));
-    const tight = o.transfers.map((t, i) => { const left = t.wait + late[i + 1] - late[i]; return { left, missed: left < 30, risky: left < t.need }; });
-    return { ...o, live, late, tight, expDep: o.dep + late[0], expArr: o.arr + late[late.length - 1] };
+    const live = o.day === today && o.shift === 0, late = o.legs.map((l) => delayOf(l, live, now, false)), arrive = o.legs.map((l) => delayOf(l, live, now, true));
+    const tight = o.transfers.map((t, i) => { const left = t.wait + late[i + 1] - arrive[i]; return { left, missed: left < 30, risky: left < t.need }; });
+    return { ...o, live, late, arrive, tight, expDep: o.dep + late[0], expArr: o.arr + arrive[arrive.length - 1] };
   }
 
   function find() {
@@ -85,7 +85,7 @@
 
   /* ------------------------------------------------------------------ results */
   const clockTime = (planned, late) => (late >= LATE ? `<span class="sr-only">Planned </span><s>${RT.hm(planned)}</s> <span class="sr-only">expected </span><b class="late">${RT.hm(planned + late)}</b>` : `<b>${RT.hm(planned)}</b>`);
-  const track = (t) => (t ? `Track ${esc(t)}` : "");
+  const track = (t) => (t ? `Platform ${esc(t)}` : "");
   /** The calendar date a time falls on, when it is not the date asked for. */
   function dateMark(r, sec) {
     const key = RT.addDays(r.day, Math.floor(sec / DAY)), base = asked.by === "now" ? RT.dateKey(RT.now()) : asked.date;
@@ -100,14 +100,14 @@
     return worst >= LATE ? `<span class="pill minor">${RT.delayText(worst)}</span>` : '<span class="pill good">On time</span>';
   }
 
-  function legHtml(l, late) {
+  function legHtml(l, late, arrive = late) {
     const between = l.trip.stops.slice(l.a + 1, l.b).filter((s) => s.calls), n = between.length;
     const ride = `${RT.duration(l.arr - l.dep)}${n ? `, ${n} stop${n === 1 ? "" : "s"}` : ", non-stop"}`;
     return `<li class="leg" style="--line:${RT.lines[l.line].color}">
       <div class="leg-end"><span class="t num">${clockTime(l.dep, late)}</span><span class="stop">${RT.stationLink(l.from)}</span><span class="track">${track(l.track)}</span></div>
       <div class="leg-ride">${RT.badge(l.line, { link: true })} <strong>towards ${esc(name(l.dest))}</strong>
         ${n ? `<details data-leg="${l.trip.id}"><summary>${ride}</summary><ul>${between.map((s) => `<li><span class="num">${RT.hm(s.dep + (l.dep - l.trip.stops[l.a].dep) + (late >= LATE ? late : 0))}</span> ${esc(name(s.loc))}</li>`).join("")}</ul></details>` : `<p class="muted">${ride}</p>`}</div>
-      <div class="leg-end"><span class="t num">${clockTime(l.arr, late)}</span><span class="stop">${RT.stationLink(l.to)}</span><span class="track">${track(l.arrTrack)}</span></div></li>`;
+      <div class="leg-end"><span class="t num">${clockTime(l.arr, arrive)}</span><span class="stop">${RT.stationLink(l.to)}</span><span class="track">${track(l.arrTrack)}</span></div></li>`;
   }
   const STOPWATCH = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="11.5" r="6.6"/><path d="M8 1.8h4M10 1.8v3M10 11.5V8M15.2 5.4l1.2 1.2"/></g></svg>';
   function changeHtml(t, tight) {
@@ -121,13 +121,13 @@
     const chain = o.legs.map((l) => RT.badge(l.line)).join('<svg class="then" viewBox="0 0 8 12" width="6" height="9" aria-hidden="true"><path d="m2 2 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>');
     const node = el("li.card.option", { "data-id": o.id });
     node.innerHTML = `<button class="option-head" type="button" aria-expanded="${isOpen}" aria-controls="o-${o.id}">
-        <span class="times num">${clockTime(o.dep, o.late[0])} <span aria-hidden="true">–</span><span class="sr-only">to</span> ${clockTime(o.arr, o.late[end])}${mark ? ` <span class="date-mark">${esc(mark)}</span>` : ""}</span>
+        <span class="times num">${clockTime(o.dep, o.late[0])} <span aria-hidden="true">–</span><span class="sr-only">to</span> ${clockTime(o.arr, o.arrive[end])}${mark ? ` <span class="date-mark">${esc(mark)}</span>` : ""}</span>
         <span class="facts">${RT.duration(o.expArr - o.expDep)}, ${o.changes ? `${o.changes} change${o.changes === 1 ? "" : "s"}` : "direct"}</span>
         <span class="chain">${chain}</span>
         <span class="state">${soon ? `<span class="small">${soon}</span>` : ""}${pill(o)}</span>
         <svg class="arrow" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="option-body" id="o-${o.id}"${isOpen ? "" : " hidden"}>
-        <ol class="legs">${o.legs.map((l, i) => (i ? changeHtml(o.transfers[i - 1], o.tight[i - 1]) : "") + legHtml(l, o.late[i])).join("")}</ol>
+        <ol class="legs">${o.legs.map((l, i) => (i ? changeHtml(o.transfers[i - 1], o.tight[i - 1]) : "") + legHtml(l, o.late[i], o.arrive[i])).join("")}</ol>
         <div class="row option-foot"><button class="btn small print" type="button">Print this trip</button></div></div>`;
     node.querySelector(".option-head").onclick = (e) => {
       const on = !open.has(o.id);
