@@ -424,6 +424,7 @@
     { lines: ["M2", "M3", "M4"], stations: ["TRD", "RKD", "KW", "BPB", "BSM"] },
     { lines: ["M2", "M3"], stations: ["RCS", "WHP", "NOP", "GGH", "MKW", "DMP", "WSP", "BSL", "BGW", "SWP"] },
     { lines: ["T1", "T2"], stations: ["SBV", "DAW", "RDB", "BSL", "DBL"] },
+    { lines: ["M2", "T2"], stations: ["KTP", "ABL"] },
   ];
   const sharedLines = (line, loc) => {
     if (loc === "NDP" && (line === "M1" || line === "M4")) return ["M1", "M4"];
@@ -491,7 +492,8 @@
       const lines = trainFault ? [line] : skip ? [...new Set(trips.filter((t) => t.stops.some((s) => s.calls && s.loc === loc)).map((t) => t.line))] : sharedLines(line, loc);
       const ends = from + minutes * 60;
       if (list.some((x) => x.lines.some((c) => lines.includes(c)) && (Math.abs(x.from - from) < 5400 || (from < x.to && ends > x.from)))) continue;
-      const vehicle = l.mode === "tram" ? "Trams" : "Trains";
+      const tram = lines.some((c) => RT.lines[c].mode === "tram"), train = lines.some((c) => RT.lines[c].mode !== "tram");
+      const vehicle = tram && train ? "Trains and trams" : tram ? "Trams" : "Trains";
       const names = lines.map(RT.lineName).join(", ");
       list.push({ id: `sim-${day}-${i}`, simulated: true, type: "delay", severity: skip || minutes >= 10 ? "major" : "minor", lines, stations: [loc], from, to: from + minutes * 60, minutes, trip: trip ? trip.id : null, train: trip ? trip.no : null, hold: !trainFault && !skip && !slow, skip, slow,
         title: skip ? "Station skipped" : "Delays", cause: cause[0].toUpperCase() + cause.slice(1),
@@ -525,6 +527,8 @@
           const turn = seq[i].trip.line === "A" ? SHUTTLE_TURNAROUND : TURNAROUND;
           const ready = arrived + (seq[i].trip.line === "A" || layover <= 0 ? turn : Math.min(turn, layover)), later = seq[i + 1];
           if (later && ready > later.trip.start) { seq[i].cancelled = true; continue; }
+          // A trip more than 8 minutes late is dropped when this train can still start the next departure on time.
+          if (later && ready - sched > 8 * 60 && ready <= later.trip.start) { seq[i].cancelled = true; continue; }
           const dep = Math.max(sched, ready), delta = dep - seq[i].stops[0].dep;
           if (delta > 0) shiftStops(seq[i].stops, 0, delta);
         }
