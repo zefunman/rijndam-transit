@@ -535,9 +535,66 @@
       };
       occupy(true); occupy(false);
     };
+    // Single track: one train in the section. A late train keeps the section blocked until it reaches the far passing point.
+    // Trains behind and trains coming the other way wait at the entry passing point, then go one by one.
+    // M1 north of Noordvliet passes at Rijnwoude Dorp. M5 passes at Westwoud. On the shuttle, Businesspark to P40 is double track:
+    // the published times already have trains passing there. The single sections are P10 to Businesspark, P40 to Airport Control, and Airport Control to Terminal 4.
+    const SINGLE = [
+      { line: "M1", ends: ["NVT", "RWD"] },
+      { line: "M1", ends: ["RWD", "PNB"] },
+      { line: "M5", ends: ["TRD", "WW"] },
+      { line: "M5", ends: ["WW", "DNA"] },
+      { line: "A", ends: ["P10", "BSP"] },
+      { line: "A", ends: ["P40", "ACT"] },
+      { line: "A", ends: ["ACT", "T4"] },
+    ];
+    const applySingleTrack = () => {
+      for (const section of SINGLE) {
+        const moves = [];
+        for (const s of state) {
+          if (s.cancelled || s.trip.line !== section.line) continue;
+          const ia = s.stops.findIndex((q) => q.loc === section.ends[0]), ib = s.stops.findIndex((q) => q.loc === section.ends[1]);
+          if (ia < 0 || ib < 0) continue;
+          const entry = Math.min(ia, ib), exit = Math.max(ia, ib);
+          moves.push({ s, entry, exit, ready: s.stops[entry].dep, planned: s.trip.stops[entry].dep });
+        }
+        const left = moves.slice();
+        let freeAt = -Infinity;
+        while (left.length) {
+          left.sort((a, b) => a.s.stops[a.entry].dep - b.s.stops[b.entry].dep || a.planned - b.planned || a.s.trip.id - b.s.trip.id);
+          const next = left.shift();
+          const ready = next.s.stops[next.entry].dep;
+          if (ready < freeAt) holdStop(next.s, next.entry, freeAt);
+          freeAt = next.s.stops[next.exit].arr;
+        }
+      }
+    };
+    // Businesspark has one platform, at the end of the single track from P10. The next train waits at P10 or P40 until that platform is free.
+    const applyBusinesspark = () => {
+      const left = [];
+      for (const s of state) {
+        if (s.cancelled || s.trip.line !== "A") continue;
+        const k = s.stops.findIndex((q) => q.loc === "BSP");
+        if (k >= 0) left.push({ s, k, planned: s.trip.stops[k].arr });
+      }
+      let freeAt = -Infinity;
+      while (left.length) {
+        left.sort((a, b) => a.s.stops[a.k].arr - b.s.stops[b.k].arr || a.planned - b.planned || a.s.trip.id - b.s.trip.id);
+        const next = left.shift();
+        const stop = next.s.stops[next.k];
+        if (stop.arr < freeAt) {
+          const wait = freeAt - stop.arr;
+          if (next.k === 0) holdStop(next.s, 0, stop.dep + wait);
+          else holdStop(next.s, next.k - 1, next.s.stops[next.k - 1].dep + wait);
+        }
+        freeAt = next.s.stops[next.k].dep;
+      }
+    };
     applyIncidents();
-    for (let n = 0; n < 6; n++) { applyTurns(); applyHeadway(); applySharedHeadway(); applyNoorderpoort(); }
+    for (let n = 0; n < 8; n++) { applyTurns(); applyHeadway(); applySharedHeadway(); applyNoorderpoort(); applySingleTrack(); applyBusinesspark(); }
     applyTurns();
+    // A Businesspark hold changes when a train enters the single track, and a single-track hold changes when it reaches Businesspark.
+    for (let n = 0; n < 6; n++) { applySingleTrack(); applyBusinesspark(); }
     return { byTrip, cancelled: new Set(state.filter((s) => s.cancelled).map((s) => s.trip.id)) };
   };
   const dayRuns = () => {
