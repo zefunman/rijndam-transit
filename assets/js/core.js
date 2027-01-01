@@ -163,6 +163,7 @@
     const cuts = {};
     for (const w of works) {
       if (!w.last) continue;
+      if (day === "2026-12-31" && w.id === "t1-overhead-wire") continue;
       const sec = lastSeconds(w.last);
       for (const line of w.lines) if (cuts[line] == null || sec < cuts[line]) cuts[line] = sec;
     }
@@ -184,7 +185,7 @@
     return live.filter((t) => keep.has(t));
   };
   /** New Year's Eve runs the late-evening interval until about 03:00, then the same close as the published timetable.
-   *  T1 stays on its 23:00 finish. The PDFs stay as published. */
+   *  T1 keeps its published times that night. The PDFs stay as published. */
   const NYE = "2026-12-31", NYE_TARGET = 27 * 3600;
   const NYE_FULL = { M1: ["1-MB", "1-BM"], M2: ["2-TO", "2-OT"], M3: ["3-SR", "3-RS"], M4: ["4-TA", "4-AT"], M5: ["5-TD", "5-DT"], M7: ["7-LP", "7-PL"], T2: ["TRM-SK", "TRM-KS"], RR1: ["SPR-MV", "SPR-VM"], A: ["PM-FU", "PM-UF"] };
   const modeOf = (values) => { const count = {}; let best = values[0], n = 0; for (const v of values) { count[v] = (count[v] || 0) + 1; if (count[v] > n) { n = count[v]; best = v; } } return best; };
