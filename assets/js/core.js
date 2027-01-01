@@ -318,7 +318,7 @@
     rail: ["signal failure", "broken-down train", "level crossing fault", "security incident", "security incident on board", "power failure", "trespasser on the track", "passenger alarm"],
     shuttle: ["signal failure", "train door fault", "points failure", "security incident", "security incident on board", "power failure", "trespasser on the track", "passenger alarm"],
   };
-  const TURNAROUND = 120, HEADWAY = 90;
+  const TURNAROUND = 120, SHUTTLE_TURNAROUND = 60, HEADWAY = 90;
   const TRAIN_FAULT = new Set(["train door fault", "tram fault", "broken-down train", "security incident on board", "passenger alarm"]);
   const SHARED = [
     { lines: ["M2", "M3", "M4"], stations: ["TRD", "RKD", "KW", "BPB", "BSM"] },
@@ -389,16 +389,24 @@
     const byTrip = new Map(state.map((s) => [s.trip.id, s]));
     const trains = {};
     for (const s of state) (trains[`${s.trip.line} ${s.trip.no}`] ||= []).push(s);
+    let baseline = null;
     const applyTurns = () => {
+      // Shuttle trips are rebuilt from the times after the incidents, so a late start does not keep a hold that is no longer needed.
+      const held = new Map(state.map((s) => [s.trip.id, s.stops[s.stops.length - 1].arr]));
+      if (baseline) for (const s of state) if (s.trip.line === "A") { s.cancelled = false; s.stops = baseline.get(s.trip.id).map((q) => ({ ...q })); }
       for (const seq of Object.values(trains)) {
         seq.sort((a, b) => a.trip.start - b.trip.start);
         for (let i = 1; i < seq.length; i++) {
           if (seq[i].cancelled) continue;
           let prev = i - 1; while (prev >= 0 && seq[prev].cancelled) prev--;
           if (prev < 0) continue;
-          const arrived = seq[prev].stops[seq[prev].stops.length - 1].arr, sched = seq[i].trip.start;
+          const heldArr = held.get(seq[prev].trip.id), liveArr = seq[prev].stops[seq[prev].stops.length - 1].arr;
+          const arrived = seq[i].trip.line === "A" ? Math.max(heldArr, liveArr) : liveArr, sched = seq[i].trip.start;
           if (arrived <= seq[prev].trip.end) continue;
-          const ready = arrived + TURNAROUND, later = seq[i + 1];
+          // The shuttle is automatic, so a late train only needs one minute before the next trip.
+          const layover = sched - seq[prev].trip.end;
+          const turn = seq[i].trip.line === "A" ? SHUTTLE_TURNAROUND : TURNAROUND;
+          const ready = arrived + (seq[i].trip.line === "A" || layover <= 0 ? turn : Math.min(turn, layover)), later = seq[i + 1];
           if (later && ready > later.trip.start) { seq[i].cancelled = true; continue; }
           const dep = Math.max(sched, ready), delta = dep - seq[i].stops[0].dep;
           if (delta > 0) shiftStops(seq[i].stops, 0, delta);
@@ -448,10 +456,10 @@
         }
       }
     };
-    const applyHeadway = () => {
+    const applyHeadway = (only) => {
       const groups = {};
       for (const s of state) {
-        if (s.cancelled) continue;
+        if (s.cancelled || (only && s.trip.line !== only)) continue;
         const order = RT.lines[s.trip.line].stations, dir = Math.sign(order.indexOf(s.trip.dest) - order.indexOf(s.trip.origin)) || 1;
         (groups[`${s.trip.line} ${dir}`] ||= []).push(s);
       }
@@ -550,8 +558,9 @@
       { line: "A", ends: ["P40", "ACT"] },
       { line: "A", ends: ["ACT", "T4"] },
     ];
-    const applySingleTrack = () => {
+    const applySingleTrack = (only) => {
       for (const section of SINGLE) {
+        if (only && section.line !== only) continue;
         const moves = [];
         for (const s of state) {
           if (s.cancelled || s.trip.line !== section.line) continue;
@@ -593,10 +602,24 @@
       }
     };
     applyIncidents();
+    baseline = new Map(state.map((s) => [s.trip.id, s.stops.map((q) => ({ ...q }))]));
     for (let n = 0; n < 8; n++) { applyTurns(); applyHeadway(); applySharedHeadway(); applyNoorderpoort(); applySingleTrack(); applyBusinesspark(); }
-    applyTurns();
+    // A shuttle hold can move an arrival, and the next trip then needs the turn again.
     // A Businesspark hold changes when a train enters the single track, and a single-track hold changes when it reaches Businesspark.
-    for (let n = 0; n < 6; n++) { applySingleTrack(); applyBusinesspark(); }
+    let shuttle = "";
+    for (let n = 0; n < 120; n++) {
+      applyTurns(); applyHeadway("A");
+      let held = "", holdsSettled = false;
+      for (let k = 0; k < 40; k++) {
+        applySingleTrack("A"); applyBusinesspark();
+        const nowHeld = state.filter((s) => s.trip.line === "A" && !s.cancelled).map((s) => s.stops.map((q) => q.arr + "/" + q.dep).join(",")).join("|");
+        if (nowHeld === held) { holdsSettled = true; break; }
+        held = nowHeld;
+      }
+      const next = state.filter((s) => s.trip.line === "A").map((s) => s.cancelled ? "x" : s.stops.map((q) => q.arr + "/" + q.dep).join(",")).join("|");
+      if (holdsSettled && next === shuttle) break;
+      shuttle = next;
+    }
     return { byTrip, cancelled: new Set(state.filter((s) => s.cancelled).map((s) => s.trip.id)) };
   };
   const dayRuns = () => {
