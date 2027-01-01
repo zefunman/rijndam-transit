@@ -5,12 +5,12 @@
   const badges = (lines) => `<span class="badges">${lines.map((l) => RT.badge(l, { link: true })).join("")}</span>`;
   const listed = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
   const median = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : null);
-  const H = 3600;
+  const H = 3600, trips = RT.publishedTrips || RT.trips;
 
   /** Departures at `from` of trips on a line that go on to `to`, in seconds. */
   function runs(line, from, to) {
     const out = [];
-    for (const t of RT.trips) {
+    for (const t of trips) {
       if (t.line !== line) continue;
       const a = t.stops.findIndex((s) => s.calls && s.loc === from), b = t.stops.findIndex((s) => s.calls && s.loc === to);
       if (a >= 0 && b > a) out.push(t.stops[a].dep);
@@ -23,7 +23,7 @@
     const w = times.filter((t) => t >= from * H && t <= to * H), m = w.length > 3 ? median(w.slice(1).map((t, i) => t - w[i])) : null;
     return m ? `every ${String(Math.round(m / 30) / 2)} min` : "";
   }
-  const direct = (a, b, line) => { const out = []; for (const t of RT.trips) { if (t.line !== line) continue; const i = t.stops.findIndex((s) => s.calls && s.loc === a), j = t.stops.findIndex((s) => s.calls && s.loc === b); if (i >= 0 && j > i) out.push(t.stops[j].arr - t.stops[i].dep); } return median(out); };
+  const direct = (a, b, line) => { const out = []; for (const t of trips) { if (t.line !== line) continue; const i = t.stops.findIndex((s) => s.calls && s.loc === a), j = t.stops.findIndex((s) => s.calls && s.loc === b); if (i >= 0 && j > i) out.push(t.stops[j].arr - t.stops[i].dep); } return median(out); };
   const minutes = (s) => (s ? Math.max(1, Math.round(s / 60)) : null);
 
   /* ---------------------------------------------------------------- the networks */
@@ -38,8 +38,8 @@
   /* ---------------------------------------------------------------- M3 */
   {
     const [west, end] = core("M3"), far = RT.lines.M3.stations[0], centre = "RCS";
-    const m2 = RT.trips.filter((t) => t.line === "M2").map((t) => { const k = t.stops.findIndex((s) => s.calls && s.loc === west), c = t.stops.findIndex((s) => s.calls && s.loc === centre); return c >= 0 && k > c ? t.stops[k].arr : null; }).filter(Boolean);
-    const m3 = RT.trips.filter((t) => t.line === "M3" && t.origin === west && t.dest === end).map((t) => t.start).sort((a, b) => a - b);
+    const m2 = trips.filter((t) => t.line === "M2").map((t) => { const k = t.stops.findIndex((s) => s.calls && s.loc === west), c = t.stops.findIndex((s) => s.calls && s.loc === centre); return c >= 0 && k > c ? t.stops[k].arr : null; }).filter(Boolean);
+    const m3 = trips.filter((t) => t.line === "M3" && t.origin === west && t.dest === end).map((t) => t.start).sort((a, b) => a - b);
     const wait = median(m2.filter((t) => t > 10 * H && t < 15 * H).map((t) => (m3.find((d) => d >= t + 30) ?? t) - t));
     $("m3-text").innerHTML = `For most of the day, M3 runs between ${name(west)} and ${name(end)}. It is timed to meet M2: coming from the city centre, you have about ${minutes(wait)} minutes to change.`;
     /* the through trains, in blocks with less than two hours between them */
@@ -68,7 +68,7 @@
     }).join("");
   }).join("");
   {
-    const from = Math.min(...RT.trips.map((t) => t.start)), to = Math.max(...RT.trips.map((t) => t.end));
+    const from = Math.min(...trips.map((t) => t.start)), to = Math.max(...trips.map((t) => t.end));
     const span = `The first trains leave at about ${RT.hm(from)} and the last ones arrive at about ${RT.hm(to)}.`;
     const valid = new Date(RT.info.effective.replace(/^\D*?(?=[A-Z][a-z]+ \d)/, "")), since = isNaN(valid) ? "" : ` from ${valid.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
     const days = RT.info.days === "Weekends and holidays" ? "weekend and holiday" : RT.info.days.toLowerCase().replace(/s$/, "");

@@ -183,8 +183,75 @@
     }
     return live.filter((t) => keep.has(t));
   };
+  /** New Year's Eve runs the late-evening interval until about 03:00, then the same close as the published timetable.
+   *  T1 stays on its 23:00 finish. The PDFs stay as published. */
+  const NYE = "2026-12-31", NYE_TARGET = 27 * 3600;
+  const NYE_FULL = { M1: ["1-MB", "1-BM"], M2: ["2-TO", "2-OT"], M3: ["3-SR", "3-RS"], M4: ["4-TA", "4-AT"], M5: ["5-TD", "5-DT"], M7: ["7-LP", "7-PL"], T2: ["TRM-SK", "TRM-KS"], RR1: ["SPR-MV", "SPR-VM"], A: ["PM-FU", "PM-UF"] };
+  const modeOf = (values) => { const count = {}; let best = values[0], n = 0; for (const v of values) { count[v] = (count[v] || 0) + 1; if (count[v] > n) { n = count[v]; best = v; } } return best; };
+  const shiftTrip = (trip, delta, id) => ({ ...trip, id, start: trip.start + delta, end: trip.end + delta, stops: trip.stops.map((s) => ({ ...s, arr: s.arr + delta, dep: s.dep + delta })) });
+  const newYearsEve = (trips) => {
+    let nextId = 300000;
+    const out = trips.filter((t) => !NYE_FULL[t.line]);
+    for (const line of Object.keys(NYE_FULL)) {
+      const full = NYE_FULL[line], mine = trips.filter((t) => t.line === line);
+      const ref = mine.filter((t) => full.includes(t.route) && t.start >= 21 * 3600 && t.start < 23 * 3600);
+      const step = {};
+      for (const route of full) {
+        const starts = ref.filter((t) => t.route === route).map((t) => t.start).sort((a, b) => a - b);
+        step[route] = modeOf(starts.slice(1).map((s, i) => s - starts[i]));
+      }
+      const cycleStep = Math.min(...full.map((route) => step[route]));
+      const window = mine.filter((t) => full.includes(t.route) && t.start >= 21 * 3600 && t.start < 23 * 3600);
+      const bySlot = new Map(window.map((t) => [`${t.route} ${t.start}`, t.no]));
+      let cycle = 0;
+      for (let n = 1; n < 12 && !cycle; n++) {
+        const c = cycleStep * n, checked = window.filter((t) => bySlot.has(`${t.route} ${t.start + c}`));
+        if (checked.length && checked.every((t) => bySlot.get(`${t.route} ${t.start + c}`) === t.no)) cycle = c;
+      }
+      let closeStart = null, failed = null;
+      for (const route of full) {
+        const starts = ref.filter((t) => t.route === route).map((t) => t.start).sort((a, b) => a - b);
+        let slot = starts[0];
+        while (slot < 22 * 3600) slot += step[route];
+        while (slot < 26 * 3600) {
+          if (!mine.some((t) => t.route === route && Math.abs(t.start - slot) <= 60)) { if (closeStart == null || slot < closeStart) { closeStart = slot; failed = route; } break; }
+          slot += step[route];
+        }
+      }
+      if (closeStart == null || !cycle) { out.push(...mine); continue; }
+      const lastFailed = Math.max(...mine.filter((t) => t.route === failed && t.start < closeStart).map((t) => t.start));
+      const later = mine.filter((t) => t.start > lastFailed + 90 && t.start < closeStart).map((t) => t.start);
+      if (later.length) closeStart = Math.min(...later);
+      const kept = mine.filter((t) => t.start < closeStart), close = mine.filter((t) => t.start >= closeStart);
+      const lastEnd = Math.max(...(close.length ? close : kept).map((t) => t.end));
+      let best = null;
+      for (let n = 1; n < 16; n++) {
+        const shift = cycle * n, finish = lastEnd + shift, score = Math.abs(finish - NYE_TARGET);
+        if (!best || score < best.score || (score === best.score && finish > best.finish)) best = { score, shift, finish };
+      }
+      if (best.finish < NYE_TARGET - 20 * 60 && best.finish + cycle <= NYE_TARGET + 31 * 60) best = { shift: best.shift + cycle, finish: best.finish + cycle };
+      const template = kept.filter((t) => full.includes(t.route) && t.start >= closeStart - cycle && t.start < closeStart);
+      out.push(...kept);
+      for (let k = 1; k <= 40; k++) {
+        let added = false;
+        for (const t of template) {
+          const start = t.start + cycle * k;
+          if (start >= closeStart && start < closeStart + best.shift) { out.push(shiftTrip(t, cycle * k, nextId++)); added = true; }
+        }
+        if (!added && template.length && template[0].start + cycle * k >= closeStart + best.shift) break;
+      }
+      for (const t of close) out.push(shiftTrip(t, best.shift, nextId++));
+    }
+    return out;
+  };
   RT.applyDay = (day) => {
     RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
+    RT.publishedTrips = RT.trips;
+    if (day === NYE) {
+      RT.trips = newYearsEve(RT.publishedTrips);
+      byStation = indexStations(RT.trips);
+      if (RT.service && RT.service.reset) RT.service.reset();
+    }
     RT.liveTrips = liveFor(day, RT.trips);
     liveByStation = indexStations(RT.liveTrips);
   };

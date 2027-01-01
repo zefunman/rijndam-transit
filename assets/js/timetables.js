@@ -128,10 +128,15 @@
   const span = (n) => (n.simulated ? `Since ${RT.hm(n.from)}. Expected to clear by ${RT.hm(n.to)}.` : n.from && n.to ? (n.from === n.to ? shortDate(n.from) : `${shortDate(n.from)} to ${shortDate(n.to)}`) : n.from ? `From ${shortDate(n.from)}` : "");
   const text = (n) => { const t = n.summary || n.text || n.body || ""; return Array.isArray(t) ? t.join(" ") : t; };
   /** For a line: everything about it. For a station: what is about that station, its whole lines, or delays on them.
-   *  An early close ends the whole line, so every station on that line shows it. */
+   *  A closure, reduced service, or early close is shown at every station on the lines whose service changes. */
   const touches = (n, lines, loc) => {
-    const line = (n.lines || []).some((l) => lines.includes(l)), at = n.stations || [];
-    return loc ? at.includes(loc) || (line && (!at.length || n.type === "delay" || n.type === "night" || !!n.last)) : line;
+    const named = (n.lines || []).some((l) => lines.includes(l)), at = n.stations || [];
+    if (!loc) return named;
+    if (at.includes(loc)) return true;
+    const whole = n.type === "closure" || n.type === "reduced" || n.type === "night" || !!n.last;
+    if (!whole && n.type !== "delay" && at.length) return false;
+    const service = n.type === "closure" && n.closed ? n.closed : n.lines || [];
+    return service.some((l) => lines.includes(l));
   };
   /** Alerts and planned works for some lines (or a station and its lines) as HTML, or "" when there are none. */
   S.notices = (lines, loc) => {
