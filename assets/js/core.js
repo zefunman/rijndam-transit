@@ -185,9 +185,9 @@
     return live.filter((t) => keep.has(t));
   };
   /** New Year's Eve runs the late-evening interval until about 03:00, then the same close as the published timetable.
-   *  T1 keeps its published times that night. The PDFs stay as published. */
+   *  The PDFs stay as published. */
   const NYE = "2026-12-31", NYE_TARGET = 27 * 3600;
-  const NYE_FULL = { M1: ["1-MB", "1-BM"], M2: ["2-TO", "2-OT"], M3: ["3-SR", "3-RS"], M4: ["4-TA", "4-AT"], M5: ["5-TD", "5-DT"], M7: ["7-LP", "7-PL"], T2: ["TRM-SK", "TRM-KS"], RR1: ["SPR-MV", "SPR-VM"], A: ["PM-FU", "PM-UF"] };
+  const NYE_FULL = { M1: ["1-MB", "1-BM"], M2: ["2-TO", "2-OT"], M3: ["3-SR", "3-RS"], M4: ["4-TA", "4-AT"], M5: ["5-TD", "5-DT"], M7: ["7-LP", "7-PL"], T1: ["TRM-YC", "TRM-CY"], T2: ["TRM-SK", "TRM-KS"], RR1: ["SPR-MV", "SPR-VM"], A: ["PM-FU", "PM-UF"] };
   const modeOf = (values) => { const count = {}; let best = values[0], n = 0; for (const v of values) { count[v] = (count[v] || 0) + 1; if (count[v] > n) { n = count[v]; best = v; } } return best; };
   const shiftTrip = (trip, delta, id) => ({ ...trip, id, start: trip.start + delta, end: trip.end + delta, stops: trip.stops.map((s) => ({ ...s, arr: s.arr + delta, dep: s.dep + delta })) });
   const newYearsEve = (trips) => {
@@ -214,6 +214,8 @@
         const starts = ref.filter((t) => t.route === route).map((t) => t.start).sort((a, b) => a - b);
         let slot = starts[0];
         while (slot < 22 * 3600) slot += step[route];
+        const late = mine.filter((t) => t.route === route && t.start >= 22 * 3600).map((t) => t.start).sort((a, b) => a - b);
+        if (late.length && Math.abs(late[0] - slot) > 60) slot = late[0];
         while (slot < 26 * 3600) {
           if (!mine.some((t) => t.route === route && Math.abs(t.start - slot) <= 60)) { if (closeStart == null || slot < closeStart) { closeStart = slot; failed = route; } break; }
           slot += step[route];

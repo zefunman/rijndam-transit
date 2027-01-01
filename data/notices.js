@@ -29,7 +29,7 @@ window.RT_NOTICES = {
       id: "new-years-eve-2026", type: "info", severity: "info", lines: ["M1", "M2", "M3", "M4", "M5", "M7", "T1", "T2", "RR1", "A"], stations: [],
       title: "New Year's Eve: later trains, and free travel from 19:00",
       summary: "On Thursday 31 December, trains run later into the night. Travel is free from 19:00 until 08:00 on Friday 1 January.",
-      body: "Last trains run until about 03:00. On the night of 31 December, T1 runs to its normal last trams. You do not need a ticket during the free period. Centraal Station will be busy, so allow extra time and follow the directions of staff.",
+      body: "Last trains run until about 03:00. You do not need a ticket during the free period. Centraal Station will be busy, so allow extra time and follow the directions of staff.",
       from: "2026-12-27", to: "2027-01-01",
     },
     {
