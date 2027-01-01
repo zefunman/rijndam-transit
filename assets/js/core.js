@@ -185,8 +185,9 @@
     return live.filter((t) => keep.has(t));
   };
   /** New Year's Eve runs the late-evening interval until about 03:00, then the same close as the published timetable.
-   *  The PDFs stay as published. */
-  const NYE = "2026-12-31", NYE_TARGET = 27 * 3600;
+   *  03:00 is the time used in notices. A direction whose last train still leaves before 02:30 gets later trips when the train
+   *  can be back at its overnight station by 03:30. The PDFs stay as published. */
+  const NYE = "2026-12-31", NYE_TARGET = 27 * 3600, NYE_LAST = 26.5 * 3600, NYE_BACK = 27.5 * 3600;
   const NYE_FULL = { M1: ["1-MB", "1-BM"], M2: ["2-TO", "2-OT"], M3: ["3-SR", "3-RS"], M4: ["4-TA", "4-AT"], M5: ["5-TD", "5-DT"], M7: ["7-LP", "7-PL"], T1: ["TRM-YC", "TRM-CY"], T2: ["TRM-SK", "TRM-KS"], RR1: ["SPR-MV", "SPR-VM"], A: ["PM-FU", "PM-UF"] };
   const modeOf = (values) => { const count = {}; let best = values[0], n = 0; for (const v of values) { count[v] = (count[v] || 0) + 1; if (count[v] > n) { n = count[v]; best = v; } } return best; };
   const shiftTrip = (trip, delta, id) => ({ ...trip, id, start: trip.start + delta, end: trip.end + delta, stops: trip.stops.map((s) => ({ ...s, arr: s.arr + delta, dep: s.dep + delta })) });
@@ -244,6 +245,70 @@
         if (!added && template.length && template[0].start + cycle * k >= closeStart + best.shift) break;
       }
       for (const t of close) out.push(shiftTrip(t, best.shift, nextId++));
+    }
+    return padNewYearsEve(out);
+  };
+  /** Adds a later trip only when that keeps the train's overnight station and brings it back by 03:30. */
+  const padNewYearsEve = (trips) => {
+    const out = trips.slice();
+    let nextId = Math.max(300000, ...out.map((t) => Number(t.id) || 0)) + 1;
+    const lastTrip = (line, no) => out.filter((t) => t.line === line && t.no === no).sort((a, b) => a.end - b.end).at(-1);
+    const layoverAt = (line, loc) => {
+      const gaps = [], by = {};
+      for (const t of out.filter((x) => x.line === line)) (by[t.no] ||= []).push(t);
+      for (const seq of Object.values(by)) {
+        seq.sort((a, b) => a.start - b.start);
+        for (let i = 1; i < seq.length; i++) if (seq[i - 1].dest === loc && seq[i].origin === loc && seq[i].start >= seq[i - 1].end) gaps.push(seq[i].start - seq[i - 1].end);
+      }
+      return gaps.length ? modeOf(gaps) : TURNAROUND;
+    };
+    const place = (trip, no, start) => {
+      const moved = shiftTrip(trip, start - trip.start, nextId++);
+      moved.no = no;
+      out.push(moved);
+      return moved;
+    };
+    for (const line of Object.keys(NYE_FULL)) {
+      const routes = NYE_FULL[line];
+      const mine = () => out.filter((t) => t.line === line);
+      const lastOf = (route) => mine().filter((t) => t.route === route).sort((a, b) => a.start - b.start).at(-1);
+      if (routes.every((route) => lastOf(route).start >= NYE_LAST)) continue;
+      const parking = {};
+      for (const t of mine()) if (!parking[t.no] || t.end >= parking[t.no].end) parking[t.no] = t;
+      for (const no of Object.keys(parking)) parking[no] = parking[no].dest;
+      const step = {};
+      for (const route of routes) {
+        const starts = RT.publishedTrips.filter((t) => t.line === line && t.route === route && t.start >= 21 * 3600 && t.start < 23 * 3600).map((t) => t.start).sort((a, b) => a - b);
+        step[route] = modeOf(starts.slice(1).map((s, i) => s - starts[i]));
+      }
+      for (let n = 0; n < 16; n++) {
+        let added = false;
+        for (const route of routes) {
+          if (!step[route] || lastOf(route).start >= NYE_LAST) continue;
+          const sample = lastOf(route), origin = sample.origin;
+          for (let start = lastOf(route).start + step[route]; start < NYE_BACK; start += step[route]) {
+            if (mine().some((t) => t.route === route && Math.abs(t.start - start) <= 60)) continue;
+            const turn = layoverAt(line, origin);
+            const ready = Object.keys(parking).map((no) => ({ no, last: lastTrip(line, no) })).filter((x) => x.last && x.last.end >= 21 * 3600 && x.last.dest === origin && x.last.end + turn <= start).sort((a, b) => a.last.end - b.last.end);
+            const pick = ready[0];
+            if (!pick) continue;
+            const home = parking[pick.no], runtime = sample.end - sample.start;
+            if (home === sample.dest) {
+              if (start + runtime > NYE_BACK) continue;
+              place(sample, pick.no, start); added = true; break;
+            }
+            const backSample = routes.map((r) => lastOf(r)).find((t) => t && t.origin === sample.dest && t.dest === home);
+            if (!backSample) continue;
+            const backStart = start + runtime + layoverAt(line, sample.dest), backEnd = backStart + (backSample.end - backSample.start);
+            if (backEnd > NYE_BACK) continue;
+            place(sample, pick.no, start);
+            place(backSample, pick.no, backStart);
+            added = true; break;
+          }
+          if (added) break;
+        }
+        if (!added) break;
+      }
     }
     return out;
   };
