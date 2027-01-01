@@ -136,7 +136,7 @@
   depInput.addEventListener("blur", () => { if (!depPicker.value) depPicker.set(station, true); });
 
   function drawDepartures() {
-    const { sec } = RT.clock(), name = RT.stations[station].name, list = RT.departures(station, { limit: 8, horizon: 12 * 3600 });
+    const { sec } = RT.clock(), name = RT.stations[station].name, list = RT.departures(station, { limit: 8, horizon: 12 * 3600, live: true });
     const note = $("dep-note"), first = list[0];
     const text = first && first.sched >= NEXT_DAY ? "The last departure of today has left. These are the first of the morning." : "";
     note.textContent = text; note.hidden = !text;
@@ -152,7 +152,7 @@
 
   /* ---------------------------------------------------------------- planned works */
   function drawWorks() {
-    const { current, upcoming } = RT.works(), day = RT.clock().day, list = [...current, ...upcoming].slice(0, 3);
+    const { current, upcoming } = RT.works(), day = RT.clock().day, list = [...current, ...upcoming].filter((w) => !(day === "2026-12-31" && w.last && (w.lines || []).includes("T1"))).slice(0, 3);
     if (!list.length) return paint($("works"), '<p class="muted">No works are planned at the moment.</p>');
     paint($("works"), `<ul class="works-list">${list.map((w) => {
       const now = !w.from || w.from <= day, from = w.from ? shortDate(w.from) : "", to = w.to ? shortDate(w.to) : "";

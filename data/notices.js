@@ -29,7 +29,7 @@ window.RT_NOTICES = {
       id: "new-years-eve-2026", type: "info", severity: "info", lines: ["M1", "M2", "M3", "M4", "M5", "M7", "T1", "T2", "RR1", "A"], stations: [],
       title: "New Year's Eve: later trains, and free travel from 19:00",
       summary: "On Thursday 31 December, trains run later into the night. Travel is free from 19:00 until 08:00 on Friday 1 January.",
-      body: "Last trains run until about 03:00, except T1. The last T1 trams are at 23:00 because of the overhead wire work at Garenmarkt. You do not need a ticket during the free period. Centraal Station will be busy, so allow extra time and follow the directions of staff.",
+      body: "Last trains run until about 03:00. You do not need a ticket during the free period. Centraal Station will be busy, so allow extra time and follow the directions of staff.",
       from: "2026-12-27", to: "2027-01-01",
     },
     {
@@ -98,7 +98,15 @@ window.RT_NOTICES = {
       title: "T1: new overhead wire at Garenmarkt",
       summary: "Last trams at 23:00. The overhead wire is replaced between Steenstraat and Garenmarkt.",
       body: "The overhead wire is replaced in short sections. T1 finishes at 23:00 on the whole line so the work can be done at night. People who live nearby may hear the work.",
-      from: "2026-12-14", to: "2027-01-22", times: "Last trams at 23:00", affected: "Station Buitenvelden - Centraal Station",
+      from: "2026-12-14", to: "2026-12-30", times: "Last trams at 23:00", affected: "Station Buitenvelden - Centraal Station",
+      alternative: "The last trams leave at 23:00. Check the time at your stop.", replacement: false, last: "23:00",
+    },
+    {
+      id: "t1-overhead-wire-january", type: "night", severity: "info", full: true, lines: ["T1"], stations: ["STS", "GRM"],
+      title: "T1: new overhead wire at Garenmarkt",
+      summary: "Last trams at 23:00. The overhead wire is replaced between Steenstraat and Garenmarkt.",
+      body: "The overhead wire is replaced in short sections. T1 finishes at 23:00 on the whole line so the work can be done at night. People who live nearby may hear the work.",
+      from: "2027-01-01", to: "2027-01-22", times: "Last trams at 23:00", affected: "Station Buitenvelden - Centraal Station",
       alternative: "The last trams leave at 23:00. Check the time at your stop.", replacement: false, last: "23:00",
     },
     {
