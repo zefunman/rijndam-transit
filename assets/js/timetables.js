@@ -147,7 +147,6 @@
       ...alerts.map((n) => show(n, n.severity === "major" || n.severity === "minor" ? n.severity : "", "alerts")),
       ...works.current.filter((n) => touches(n, lines, loc)).map((n) => show(n, "", "works", "Planned works")),
       ...works.upcoming.filter((n) => touches(n, lines, loc) && n.from <= RT.addDays(RT.clock().day, 60)).map((n) => show(n, "", "works", "Planned works")),
-      alerts.some((n) => n.simulated) ? `<p class="small muted">Delays are simulated.</p>` : "",
     ].join("");
   };
   /** Puts HTML in an element only when it changed, so that focus and selections stay. */

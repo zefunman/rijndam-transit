@@ -438,7 +438,7 @@
       </div>
       <nav id="site-nav" aria-label="Main"><ul class="wrap">${nav}</ul></nav>` }));
     document.body.append(RT.el("footer.site-footer", { html: `<div class="wrap">
-      <div><strong>${RT.esc(NET.agency)}</strong><p>A fictional transit agency, based on the Rijndam 2020 network for Metro Simulator (sim.bemined.nl). Delays, notices and fares are made up.</p></div>
+      <div><strong>${RT.esc(NET.agency)}</strong><p>A fictional transit agency, based on the Rijndam 2020 network for Metro Simulator (sim.bemined.nl). Fares are made up.</p></div>
       <ul>${nav}</ul>
       <div><label class="switch"><input type="checkbox" id="rt-delays"${RT.simulatesDelays() ? " checked" : ""}> Simulate delays</label></div></div>` }));
     document.getElementById("rt-delays").addEventListener("change", (e) => { RT.setSimulatesDelays(e.target.checked); location.reload(); });
