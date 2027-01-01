@@ -56,7 +56,8 @@
     let pill, extra = "";
     if (s.level !== "good") {
       pill = `<a class="pill ${s.level}" href="#${esc(bad.id)}">${s.level === "major" ? "Major delays" : "Minor delays"}</a>`;
-      if (bad.minutes) extra = `About ${bad.minutes} minutes late near ${esc(RT.stations[bad.stations[0]].name)}`;
+      if (bad.simulated) extra = bad.skip ? `Trains skip ${esc(RT.stations[bad.stations[0]].name)}` : `Delays near ${esc(RT.stations[bad.stations[0]].name)}`;
+      else if (bad.minutes) extra = `About ${bad.minutes} minutes late near ${esc(RT.stations[bad.stations[0]].name)}`;
     } else if (h && (sec < h.from || sec > h.to)) {
       pill = `<span class="pill">Not running</span>`;
       extra = sec < h.from ? `First departure at ${RT.hm(h.from)}` : `Finished for today. First departure at ${RT.hm(h.from)}`;
@@ -73,14 +74,14 @@
     const others = loc ? RT.stations[loc].lines.filter((x) => x !== line && !RT.lines[x].rushOnly.includes(loc) && !RT.lines[x].weekendOnly.includes(loc)) : [];
     const facts = [
       ["Since", n.simulated ? RT.hm(n.from) : n.from ? date(n.from) : ""],
-      ["Expected end", n.simulated ? `About ${RT.hm(n.to)}` : n.to ? date(n.to) : "Not known yet"],
+      ["Expected end", n.simulated ? "Not known yet" : n.to ? date(n.to) : "Not known yet"],
       ["Cause", esc(n.cause || "")],
       [n.simulated ? "Near" : "Stations", n.stations.map(RT.stationLink).join(", ")],
-      ["Affects", n.simulated ? `All ${VEHICLE[l.mode]} on this line, in both directions` : ""],
+      ["Affects", n.simulated ? (n.skip ? `All trains that call at ${esc(RT.stations[loc].name)}` : n.hold ? `Trains on ${n.lines.map(RT.lineName).join(", ")}, in both directions` : `${RT.lines[line].mode === "tram" ? "Tram" : "Train"} ${n.train}, and ${VEHICLE[l.mode]} behind it`) : ""],
       ["Other lines", others.length ? `${badges(others)} also stop at ${esc(RT.stations[loc].name)}` : ""],
     ].filter((f) => f[1]);
     return `<article class="alert item ${esc(n.severity)}" id="${esc(n.id)}" tabindex="-1">
-      <div class="item-head">${badges(n.lines)}<h3>${esc(upper(n.title.replace(new RegExp(`^${line}: `), "")))}</h3><span class="pill ${esc(n.severity)}">${n.severity === "major" ? "Major" : "Minor"}</span></div>
+      <div class="item-head">${badges(n.lines)}<h3>${esc(upper(n.title.replace(/^.*?: /, "")))}</h3><span class="pill ${esc(n.severity)}">${n.severity === "major" ? "Major" : "Minor"}</span></div>
       ${n.simulated ? "" : `<p>${esc(n.summary)}</p>${n.body ? `<p>${esc(n.body)}</p>` : ""}`}
       <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
       <p>${n.simulated ? "Allow extra time, and check your connection if you have to change." : ""}</p>
@@ -100,9 +101,8 @@
     </article>`;
 
   function ended(n, sec) {
-    const fading = n.to + (Math.min(n.minutes * 60, (n.to - n.from) * 0.5)) / 0.25 > sec;
     return `<div class="ended item" id="${esc(n.id)}" tabindex="-1"><span class="span">${RT.hm(n.from)} &ndash; ${RT.hm(n.to)}</span><span>${RT.badge(n.lines[0], { link: true })}</span>
-      <span class="text">About ${n.minutes} minutes late near ${esc(RT.stations[n.stations[0]].name)}.${n.cause ? ` Cause: ${esc(n.cause.toLowerCase())}.` : ""}${fading ? ` Some ${VEHICLE[RT.lines[n.lines[0]].mode]} still run a few minutes late.` : ""}</span></div>`;
+      <span class="text">${n.skip ? `Trains skipped ${esc(RT.stations[n.stations[0]].name)}. ` : `About ${n.minutes} minutes late near ${esc(RT.stations[n.stations[0]].name)}. `}${n.cause ? `Cause: ${esc(n.cause.toLowerCase())}.` : ""}</span></div>`;
   }
 
   const TICK = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d7a46"/><path d="m6.5 12.5 3.6 3.6 7.4-8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

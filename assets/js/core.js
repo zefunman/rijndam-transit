@@ -245,7 +245,9 @@
     }
     return out;
   };
+  let made = {}, runs = {}, serviceDay = null;
   RT.applyDay = (day) => {
+    serviceDay = day;
     RT.applyTimetable(RT.weekendDay(day) ? "weekend" : "weekday");
     RT.publishedTrips = RT.trips;
     if (day === NYE) {
@@ -255,6 +257,7 @@
     }
     RT.liveTrips = liveFor(day, RT.trips);
     liveByStation = indexStations(RT.liveTrips);
+    made = {}; runs = {};
   };
   RT.applyDay(RT.clock().day);
 
@@ -272,9 +275,11 @@
       if (options.line && e.trip.line !== options.line) continue;
       if (options.mode && RT.lines[e.trip.line].mode !== options.mode) continue;
       if (options.dest && e.trip.dest !== options.dest) continue;
-      const delay = live && !shift ? RT.delay(e.trip, c.sec) : 0;
+      const runStop = live && !shift ? RT.run(e.trip).find((s) => s.loc === loc) : null;
+      if (live && !shift && (RT.cancelled(e.trip) || (runStop && !runStop.calls))) continue;
+      const delay = live && !shift ? RT.stopDelay(e.trip, e.k) : 0;
       if (sched + delay < sec) continue;
-      out.push({ trip: e.trip, line: e.trip.line, dest: e.trip.dest, k: e.k, track: e.stop.track, sched, expected: sched + delay, delay, day });
+      out.push({ trip: e.trip, line: e.trip.line, dest: e.trip.dest, k: e.k, track: (runStop && runStop.track) || e.stop.track, sched, expected: sched + delay, delay, day });
     }
     return out.sort((a, b) => a.expected - b.expected).slice(0, options.limit ?? 10);
   };
@@ -284,15 +289,18 @@
   RT.positions = (sec = RT.clock().sec) => {
     const out = [];
     for (const t of RT.liveTrips || RT.trips) {
-      if (t.start > sec + 60 || t.end < sec - 3600) continue;
-      const delay = RT.delay(t, sec), at = sec - delay;
-      if (at < t.start - 30 || at > t.end + 20) continue;
+      if (RT.cancelled(t)) continue;
+      const stops = RT.run(t), start = stops[0].dep, end = stops[stops.length - 1].arr;
+      if (start > sec + 60 || end < sec - 3600) continue;
+      if (sec < start - 30 || sec > end + 20) continue;
       let i = 0;
-      while (i < t.stops.length - 1 && t.stops[i + 1].arr <= at) i++;
-      const s = t.stops[i], n = t.stops[i + 1];
-      const stopped = !n || at <= s.dep, k = stopped ? i : i + 1;
-      const next = t.stops.slice(k).find((q) => q.calls && (q.dep > at || q === t.stops[t.stops.length - 1])) || t.stops[t.stops.length - 1];
-      out.push({ trip: t, line: t.line, delay, a: s.loc, b: n ? n.loc : s.loc, frac: stopped || !n ? 0 : Math.min(1, (at - s.dep) / Math.max(1, n.arr - s.dep)), stopped, next, eta: next.arr + delay });
+      while (i < stops.length - 1 && stops[i + 1].arr <= sec) i++;
+      const s = stops[i], n = stops[i + 1];
+      const stopped = !n || sec <= s.dep, k = stopped ? i : i + 1;
+      const nextStop = stops.slice(k).find((q) => q.calls && (q.dep > sec || q === stops[stops.length - 1])) || stops[stops.length - 1];
+      const next = t.stops.find((q) => q.loc === nextStop.loc) || t.stops[t.stops.length - 1];
+      const delay = RT.delay(t, sec);
+      out.push({ trip: t, line: t.line, delay, a: s.loc, b: n ? n.loc : s.loc, frac: stopped || !n ? 0 : Math.min(1, (sec - s.dep) / Math.max(1, n.arr - s.dep)), stopped, next, eta: nextStop.arr });
     }
     return out;
   };
@@ -303,38 +311,259 @@
   RT.simulatesDelays = () => { try { return localStorage.getItem("rt-delays") !== "off"; } catch { return true; } };
   RT.setSimulatesDelays = (on) => { try { localStorage.setItem("rt-delays", on ? "on" : "off"); } catch { /* private mode */ } };
   const CAUSES = {
-    metro: ["signal failure", "train door fault", "points failure", "obstruction on the track", "medical emergency"],
-    tram: ["road traffic on the tracks", "badly parked vehicle", "tram fault", "collision with a car"],
-    rail: ["signal failure", "broken-down train", "level crossing fault"],
-    shuttle: ["signal failure", "train door fault", "points failure"],
+    metro: ["signal failure", "train door fault", "points failure", "obstruction on the track", "medical emergency", "security incident", "security incident on board"],
+    tram: ["road traffic on the tracks", "badly parked vehicle", "tram fault", "collision with a car", "security incident", "security incident on board"],
+    rail: ["signal failure", "broken-down train", "level crossing fault", "security incident", "security incident on board"],
+    shuttle: ["signal failure", "train door fault", "points failure", "security incident", "security incident on board"],
   };
-  const made = {};
+  const TURNAROUND = 120, HEADWAY = 90;
+  const TRAIN_FAULT = new Set(["train door fault", "tram fault", "broken-down train", "security incident on board"]);
+  const SHARED = [
+    { lines: ["M2", "M3", "M4"], stations: ["TRD", "RKD", "KW", "BPB", "BSM"] },
+    { lines: ["M2", "M3"], stations: ["RCS", "WHP", "NOP", "GGH", "MKW", "DMP", "WSP", "BSL", "BGW", "SWP"] },
+  ];
+  const sharedLines = (line, loc) => {
+    if (loc === "NDP" && (line === "M1" || line === "M4")) return ["M1", "M4"];
+    const hit = SHARED.filter((s) => s.lines.includes(line) && s.stations.includes(loc));
+    return hit.length ? [...new Set(hit.flatMap((s) => s.lines))] : [line];
+  };
+  const fleet = () => RT.liveTrips || RT.trips;
+  const delayMinutes = (rnd) => {
+    const u = rnd();
+    if (u < 0.55) return 2 + Math.floor(rnd() * 3);
+    if (u < 0.82) return 5 + Math.floor(rnd() * 4);
+    if (u < 0.94) return 9 + Math.floor(rnd() * 7);
+    if (u < 0.99) return 16 + Math.floor(rnd() * 15);
+    return 31 + Math.floor(rnd() * 45);
+  };
+  /** Where a train is on the published times: at a station, or between two stations. */
+  const placeAt = (trip, sec) => {
+    if (sec < trip.start - 20 || sec > trip.end + 20) return null;
+    for (let i = 0; i < trip.stops.length; i++) {
+      const s = trip.stops[i], n = trip.stops[i + 1];
+      if (sec >= s.arr && sec <= s.dep) return { loc: s.loc, at: true };
+      if (n && sec > s.dep && sec < n.arr) return { loc: s.loc, next: n.loc, at: false };
+    }
+    return { loc: trip.dest, at: true };
+  };
+  const waitingAt = (trip, sec, trips) => {
+    if (sec < trip.end || sec > trip.end + 20 * 60) return null;
+    const next = trips.find((t) => t.no === trip.no && t.line === trip.line && t.start >= trip.end - 30 && t.id !== trip.id);
+    if (next && sec >= next.start) return null;
+    return trip.dest;
+  };
   /** All simulated incidents of a service day, also those still to come: only show those from RT.alerts(). */
   RT.incidents = (day) => {
     if (made[day]) return made[day];
-    const rnd = random(hash("rijndam" + day)), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], codes = Object.keys(RT.lines);
+    const rnd = random(hash("rijndam" + day)), pick = (a) => a[Math.floor(rnd() * a.length)], list = [], codes = Object.keys(RT.lines), trips = fleet();
+    const stands = [];
+    for (const t of trips) for (const s of t.stops) if (s.calls) stands.push({ trip: t, loc: s.loc, sec: s.arr });
     for (let i = 0, n = 5 + Math.floor(rnd() * 3); i < n; i++) {
-      const line = pick(codes), l = RT.lines[line], from = Math.round((6.5 + rnd() * 16.5) * 60) * 60, minutes = 3 + Math.floor(rnd() * 7);
-      const loc = pick(l.stations.filter((s) => !(l.weekendOnly || []).includes(s))), cause = pick(CAUSES[l.mode]);
-      if (list.some((x) => x.lines[0] === line && Math.abs(x.from - from) < 5400)) continue;
-      if (!(byStation[loc] || []).some((e) => e.trip.line === line && e.stop.dep >= from && e.stop.dep <= from + 1200)) continue; // no trains there at that time
-      list.push({ id: `sim-${day}-${i}`, simulated: true, type: "delay", severity: minutes >= 7 ? "major" : "minor", lines: [line], stations: [loc], from, to: from + (25 + Math.floor(rnd() * 45)) * 60, minutes,
-        title: `${line}: delays of about ${minutes} minutes`, cause: cause[0].toUpperCase() + cause.slice(1),
-        summary: `${cause[0].toUpperCase() + cause.slice(1)} near ${RT.stations[loc].name}. ${l.mode === "tram" ? "Trams" : "Trains"} on ${RT.lineName(line)} run about ${minutes} minutes late.` });
+      const line = pick(codes), l = RT.lines[line], cause = pick(CAUSES[l.mode]), minutes = delayMinutes(rnd), trainFault = TRAIN_FAULT.has(cause), skip = cause === "security incident";
+      let from, loc, trip = null;
+      if (trainFault) {
+        const here = stands.filter((s) => s.trip.line === line && s.sec >= 6.5 * 3600 && s.sec <= 23 * 3600);
+        if (!here.length) continue;
+        const hit = pick(here); from = hit.sec; loc = hit.loc; trip = hit.trip;
+      } else {
+        from = Math.round((6.5 + rnd() * 16.5) * 60) * 60;
+        loc = pick(l.stations.filter((s) => !(l.weekendOnly || []).includes(s)));
+        if (!trips.some((t) => t.line === line && t.start <= from && t.end >= from)) continue;
+      }
+      const lines = trainFault ? [line] : skip ? [...new Set(trips.filter((t) => t.stops.some((s) => s.calls && s.loc === loc)).map((t) => t.line))] : sharedLines(line, loc);
+      if (list.some((x) => x.lines.some((c) => lines.includes(c)) && Math.abs(x.from - from) < 5400)) continue;
+      const vehicle = l.mode === "tram" ? "Trams" : "Trains";
+      const names = lines.map(RT.lineName).join(", ");
+      list.push({ id: `sim-${day}-${i}`, simulated: true, type: "delay", severity: skip || minutes >= 10 ? "major" : "minor", lines, stations: [loc], from, to: from + minutes * 60, minutes, trip: trip ? trip.id : null, train: trip ? trip.no : null, hold: !trainFault && !skip, skip,
+        title: skip ? "Station skipped" : "Delays", cause: cause[0].toUpperCase() + cause.slice(1),
+        summary: skip ? `Security incident at ${RT.stations[loc].name}. ${vehicle} skip ${RT.stations[loc].name}.` : `${cause[0].toUpperCase() + cause.slice(1)} near ${RT.stations[loc].name}. ${vehicle} on ${names} are delayed.` });
     }
     return (made[day] = list.sort((a, b) => a.from - b.from));
   };
-  /** Delay in seconds of a trip at a moment of the current service day. It builds up and fades slowly, so trains never jump. */
+  const shiftStops = (stops, from, delta) => { if (!delta) return; for (let i = from; i < stops.length; i++) { stops[i].arr += delta; stops[i].dep += delta; } };
+  const buildRuns = (day) => {
+    const trips = fleet(), incidents = RT.simulatesDelays() ? RT.incidents(day) : [];
+    const state = trips.map((trip) => ({ trip, cancelled: false, stops: trip.stops.map((s) => ({ ...s })) }));
+    const byTrip = new Map(state.map((s) => [s.trip.id, s]));
+    const trains = {};
+    for (const s of state) (trains[`${s.trip.line} ${s.trip.no}`] ||= []).push(s);
+    const applyTurns = () => {
+      for (const seq of Object.values(trains)) {
+        seq.sort((a, b) => a.trip.start - b.trip.start);
+        for (let i = 1; i < seq.length; i++) {
+          if (seq[i].cancelled) continue;
+          let prev = i - 1; while (prev >= 0 && seq[prev].cancelled) prev--;
+          if (prev < 0) continue;
+          const arrived = seq[prev].stops[seq[prev].stops.length - 1].arr, sched = seq[i].trip.start;
+          if (arrived <= seq[prev].trip.end) continue;
+          const ready = arrived + TURNAROUND, later = seq[i + 1];
+          if (later && ready > later.trip.start) { seq[i].cancelled = true; continue; }
+          const dep = Math.max(sched, ready), delta = dep - seq[i].stops[0].dep;
+          if (delta > 0) shiftStops(seq[i].stops, 0, delta);
+        }
+      }
+    };
+    const applyIncidents = () => {
+      for (const inc of incidents) {
+        const clear = inc.to;
+        if (inc.skip) {
+          for (const s of state) {
+            if (!inc.lines.includes(s.trip.line) || s.cancelled) continue;
+            const k = s.stops.findIndex((q) => q.loc === inc.stations[0]);
+            if (k < 0 || !s.stops[k].calls || s.stops[k].arr < inc.from || s.stops[k].arr > clear) continue;
+            const dwell = s.stops[k].dep - s.stops[k].arr;
+            s.stops[k].calls = false; s.stops[k].dep = s.stops[k].arr;
+            if (dwell) shiftStops(s.stops, k + 1, -dwell);
+          }
+          continue;
+        }
+        if (!inc.hold) {
+          const s = byTrip.get(inc.trip); if (!s || s.cancelled) continue;
+          const k = s.stops.findIndex((q) => q.loc === inc.stations[0]); if (k < 0) continue;
+          const leave = Math.max(s.stops[k].dep, Math.max(s.stops[k].arr, inc.from) + inc.minutes * 60);
+          const extra = leave - s.stops[k].dep;
+          if (extra > 0) {
+            s.stops[k].dep = leave;
+            if (k === s.stops.length - 1) s.stops[k].arr = Math.max(s.stops[k].arr, leave);
+            else shiftStops(s.stops, k + 1, extra);
+          }
+          continue;
+        }
+        for (const s of state) {
+          if (!inc.lines.includes(s.trip.line) || s.cancelled) continue;
+          const k = s.stops.findIndex((q) => q.loc === inc.stations[0]); if (k < 0) continue;
+          if (s.stops[k].dep <= inc.from || s.stops[k].arr >= clear) continue;
+          if (s.stops[k].arr <= inc.from) {
+            const wait = clear - s.stops[k].dep;
+            if (wait > 0) { s.stops[k].dep = clear; shiftStops(s.stops, k + 1, wait); }
+          } else if (k > 0 && s.stops[k - 1].dep <= inc.from) {
+            const wait = clear - s.stops[k].arr;
+            if (wait > 0) { s.stops[k].arr = clear; if (s.stops[k].dep < clear) s.stops[k].dep = clear; shiftStops(s.stops, k + 1, Math.max(0, wait - (s.trip.stops[k].dep - s.trip.stops[k].arr))); }
+          } else if (k > 0) {
+            const hold = clear - s.stops[k - 1].dep;
+            if (hold > 0) { s.stops[k - 1].dep += hold; shiftStops(s.stops, k, hold); }
+          }
+        }
+      }
+    };
+    const applyHeadway = () => {
+      const groups = {};
+      for (const s of state) {
+        if (s.cancelled) continue;
+        const order = RT.lines[s.trip.line].stations, dir = Math.sign(order.indexOf(s.trip.dest) - order.indexOf(s.trip.origin)) || 1;
+        (groups[`${s.trip.line} ${dir}`] ||= []).push(s);
+      }
+      for (const seq of Object.values(groups)) {
+        const stations = [...new Set(seq.flatMap((s) => s.stops.map((q) => q.loc)))];
+        for (const loc of stations) {
+          if (loc === "NDP" && (seq[0].trip.line === "M1" || seq[0].trip.line === "M4")) continue;
+          const passing = seq.map((s) => ({ s, k: s.stops.findIndex((q) => q.loc === loc) })).filter((x) => x.k >= 0);
+          const nexts = [...new Set(passing.map((x) => x.s.stops[x.k + 1] ? x.s.stops[x.k + 1].loc : ""))];
+          for (const next of nexts) {
+            const lane = passing.filter((x) => (x.s.stops[x.k + 1] ? x.s.stops[x.k + 1].loc : "") === next).sort((a, b) => a.s.trip.stops[a.k].dep - b.s.trip.stops[b.k].dep || a.s.trip.id - b.s.trip.id);
+            for (let i = 1; i < lane.length; i++) {
+              const lead = lane[i - 1], follow = lane[i];
+              const ahead = lead.s.stops[lead.k], stop = follow.s.stops[follow.k];
+              if (ahead.dep <= lead.s.trip.stops[lead.k].dep && stop.dep <= follow.s.trip.stops[follow.k].dep) continue;
+              const gap = Math.min(HEADWAY, Math.max(0, follow.s.trip.stops[follow.k].dep - lead.s.trip.stops[lead.k].dep));
+              holdStop(follow.s, follow.k, ahead.dep + gap);
+            }
+          }
+        }
+      }
+    };
+    const holdStop = (s, k, ready) => {
+      const stop = s.stops[k];
+      if (stop.dep >= ready) return;
+      const wait = ready - stop.dep;
+      stop.dep = ready;
+      if (k === s.stops.length - 1) stop.arr = Math.max(stop.arr, ready);
+      else shiftStops(s.stops, k + 1, wait);
+    };
+    const applySharedHeadway = () => {
+      const toward = ["SWP", "BGW", "BSL", "WSP", "DMP", "MKW", "GGH", "NOP", "WHP", "RCS", "BSM", "BPB", "KW", "RKD", "TRD"];
+      const linesAt = (loc) => (["TRD", "RKD", "KW", "BPB", "BSM"].includes(loc) ? ["M2", "M3", "M4"] : ["M2", "M3"]);
+      for (const stations of [toward, [...toward].reverse()]) {
+        for (const loc of stations) {
+          const lines = linesAt(loc);
+          const passing = state.filter((s) => !s.cancelled && lines.includes(s.trip.line)).map((s) => ({ s, k: s.stops.findIndex((q) => q.loc === loc) })).filter((x) => x.k >= 0 && x.s.stops[x.k + 1] && stations.indexOf(x.s.stops[x.k + 1].loc) === stations.indexOf(loc) + 1);
+          passing.sort((a, b) => a.s.trip.stops[a.k].dep - b.s.trip.stops[b.k].dep || a.s.trip.id - b.s.trip.id);
+          for (let i = 1; i < passing.length; i++) {
+            const lead = passing[i - 1], follow = passing[i];
+            const ahead = lead.s.stops[lead.k], stop = follow.s.stops[follow.k];
+            if (ahead.dep <= lead.s.trip.stops[lead.k].dep && stop.dep <= follow.s.trip.stops[follow.k].dep) continue;
+            const gap = Math.min(HEADWAY, Math.max(0, follow.s.trip.stops[follow.k].dep - lead.s.trip.stops[lead.k].dep));
+            holdStop(follow.s, follow.k, ahead.dep + gap);
+          }
+        }
+      }
+    };
+    const applyNoorderpoort = () => {
+      const calls = [];
+      for (const s of state) {
+        if (s.cancelled || (s.trip.line !== "M1" && s.trip.line !== "M4")) continue;
+        const k = s.stops.findIndex((q) => q.loc === "NDP");
+        if (k < 0) continue;
+        const next = s.stops[k + 1] && s.stops[k + 1].loc, prev = s.stops[k - 1] && s.stops[k - 1].loc;
+        const west = next === "MKW" || next === "GGH" || (!next && prev === "NBP");
+        const east = next === "NBP" || next === "GVD" || (!next && (prev === "MKW" || prev === "GGH"));
+        if (west || east) calls.push({ s, k, west, turnback: s.trip.line === "M1" && !next && prev === "NBP" });
+      }
+      const occupy = (west) => {
+        const seq = calls.filter((c) => c.west === west).sort((a, b) => a.s.stops[a.k].arr - b.s.stops[b.k].arr || a.s.trip.stops[a.k].arr - b.s.trip.stops[b.k].arr || a.s.trip.id - b.s.trip.id);
+        let plat1 = null, plat2 = null, plat3 = null;
+        for (const c of seq) {
+          const stop = c.s.stops[c.k], planned = c.s.trip.stops[c.k];
+          let holder = null, platform = west ? "1" : "3";
+          if (!west) holder = plat3;
+          else if (c.turnback) { holder = plat2; platform = "2"; }
+          else if (c.s.trip.line === "M1") holder = plat1;
+          else {
+            const free1 = plat1 ? plat1.s.stops[plat1.k].dep : -Infinity, free2 = plat2 ? plat2.s.stops[plat2.k].dep : -Infinity;
+            if (stop.arr < free1 && free2 < free1) { holder = plat2; platform = "2"; }
+            else holder = plat1;
+          }
+          if (holder) {
+            const ahead = holder.s.stops[holder.k], aheadPlan = holder.s.trip.stops[holder.k];
+            if (!(ahead.dep <= aheadPlan.dep && stop.dep <= planned.dep)) holdStop(c.s, c.k, ahead.dep);
+          }
+          if (west && c.s.trip.line === "M4") c.s.stops[c.k].track = platform;
+          if (!west) plat3 = c;
+          else if (platform === "2") plat2 = c;
+          else plat1 = c;
+        }
+      };
+      occupy(true); occupy(false);
+    };
+    applyIncidents();
+    for (let n = 0; n < 6; n++) { applyTurns(); applyHeadway(); applySharedHeadway(); applyNoorderpoort(); }
+    applyTurns();
+    return { byTrip, cancelled: new Set(state.filter((s) => s.cancelled).map((s) => s.trip.id)) };
+  };
+  const dayRuns = () => {
+    const day = serviceDay || RT.clock().day;
+    if (!runs[day]) runs[day] = buildRuns(day);
+    return runs[day];
+  };
+  /** Delayed times of a trip: the published stops, moved by the delays of that day. */
+  RT.run = (trip) => (RT.simulatesDelays() ? dayRuns().byTrip.get(trip.id)?.stops : null) || trip.stops;
+  RT.cancelled = (trip) => RT.simulatesDelays() && dayRuns().cancelled.has(trip.id);
+  /** Delay in seconds of a trip at one stop. */
+  RT.stopDelay = (trip, k) => {
+    const run = RT.run(trip), stop = trip.stops[k], late = run[k];
+    if (!stop || !late) return 0;
+    const planned = k === trip.stops.length - 1 ? Math.max(stop.arr, stop.dep) : stop.dep;
+    const actual = k === trip.stops.length - 1 ? Math.max(late.arr, late.dep) : late.dep;
+    return Math.max(0, actual - planned);
+  };
+  /** Delay in seconds of a trip at a moment of the current service day. */
   RT.delay = (trip, sec) => {
-    if (!RT.simulatesDelays()) return 0;
-    const day = RT.clock().day;
-    let d = hash(day + trip.id) % 30;
-    for (const i of RT.incidents(day)) {
-      if (i.lines[0] !== trip.line || sec < i.from) continue;
-      const most = i.minutes * 60, grown = (t) => Math.min(most, (t - i.from) * 0.5);
-      d += sec <= i.to ? grown(sec) : Math.max(0, grown(i.to) - (sec - i.to) * 0.25);
-    }
-    return Math.round(d);
+    if (!RT.simulatesDelays() || RT.cancelled(trip)) return 0;
+    const stops = RT.run(trip);
+    let i = 0;
+    while (i < stops.length - 1 && stops[i + 1].arr <= sec) i++;
+    const planned = trip.stops[i], late = stops[i];
+    return Math.max(0, Math.round((sec <= late.dep ? late.dep : late.arr) - (sec <= late.dep ? planned.dep : planned.arr)));
   };
   /** "On time", "3 min late" */
   RT.delayText = (delay) => (delay < 60 ? "On time" : `${Math.floor(delay / 60)} min late`);
