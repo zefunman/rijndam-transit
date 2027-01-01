@@ -71,14 +71,14 @@
 
   function incident(n) {
     const line = n.lines[0], l = RT.lines[line], loc = n.stations[0];
-    const others = loc ? RT.stations[loc].lines.filter((x) => x !== line && !RT.lines[x].rushOnly.includes(loc) && !RT.lines[x].weekendOnly.includes(loc)) : [];
+    const others = loc ? RT.stations[loc].lines.filter((x) => !n.lines.includes(x) && !RT.lines[x].rushOnly.includes(loc) && !RT.lines[x].weekendOnly.includes(loc)) : [];
     const facts = [
       ["Since", n.simulated ? RT.hm(n.from) : n.from ? date(n.from) : ""],
       ["Expected end", n.simulated ? "Not known yet" : n.to ? date(n.to) : "Not known yet"],
       ["Cause", esc(n.cause || "")],
       [n.simulated ? "Near" : "Stations", n.stations.map(RT.stationLink).join(", ")],
-      ["Affects", n.simulated ? (n.skip ? `All trains that call at ${esc(RT.stations[loc].name)}` : n.hold ? `Trains on ${n.lines.map(RT.lineName).join(", ")}, in both directions` : `${RT.lines[line].mode === "tram" ? "Tram" : "Train"} ${n.train}, and ${VEHICLE[l.mode]} behind it`) : ""],
-      ["Other lines", others.length ? `${badges(others)} also stop at ${esc(RT.stations[loc].name)}` : ""],
+      ["Affects", n.simulated ? (n.skip ? `All trains that call at ${esc(RT.stations[loc].name)}` : n.slow ? `${n.lines.every((x) => RT.lines[x].mode === "tram") ? "Trams" : "Trains"} on ${n.lines.map(RT.lineName).join(", ")} run slower through ${esc(RT.stations[loc].name)}` : n.hold ? `${n.lines.every((x) => RT.lines[x].mode === "tram") ? "Trams" : "Trains"} on ${n.lines.map(RT.lineName).join(", ")}, in both directions` : `${RT.lines[line].mode === "tram" ? "Tram" : "Train"} ${n.train}, and ${VEHICLE[l.mode]} behind it`) : ""],
+      ["Other lines", others.length ? `${badges(others)} also ${others.length === 1 ? "stops" : "stop"} at ${esc(RT.stations[loc].name)}` : ""],
     ].filter((f) => f[1]);
     return `<article class="alert item ${esc(n.severity)}" id="${esc(n.id)}" tabindex="-1">
       <div class="item-head">${badges(n.lines)}<h3>${esc(upper(n.title.replace(/^.*?: /, "")))}</h3><span class="pill ${esc(n.severity)}">${n.severity === "major" ? "Major" : "Minor"}</span></div>
@@ -101,8 +101,8 @@
     </article>`;
 
   function ended(n, sec) {
-    return `<div class="ended item" id="${esc(n.id)}" tabindex="-1"><span class="span">${RT.hm(n.from)} &ndash; ${RT.hm(n.to)}</span><span>${RT.badge(n.lines[0], { link: true })}</span>
-      <span class="text">${n.skip ? `Trains skipped ${esc(RT.stations[n.stations[0]].name)}. ` : `About ${n.minutes} minutes late near ${esc(RT.stations[n.stations[0]].name)}. `}${n.cause ? `Cause: ${esc(n.cause.toLowerCase())}.` : ""}</span></div>`;
+    return `<div class="ended item" id="${esc(n.id)}" tabindex="-1"><span class="span">${RT.hm(n.from)} &ndash; ${RT.hm(n.to)}</span><span class="badges">${n.lines.map((line) => RT.badge(line, { link: true })).join("")}</span>
+      <span class="text">${n.skip ? `Trains skipped ${esc(RT.stations[n.stations[0]].name)}. ` : n.slow ? `${n.lines.every((x) => RT.lines[x].mode === "tram") ? "Trams" : "Trains"} ran slower near ${esc(RT.stations[n.stations[0]].name)}. ` : `About ${n.minutes} minutes late near ${esc(RT.stations[n.stations[0]].name)}. `}${n.cause ? `Cause: ${esc(n.cause.toLowerCase())}.` : ""}</span></div>`;
   }
 
   const TICK = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d7a46"/><path d="m6.5 12.5 3.6 3.6 7.4-8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
