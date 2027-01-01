@@ -17,6 +17,7 @@
   const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const date = (key, year) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(year ? { year: "numeric" } : {}) }); };
   const listed = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+  const vehicleWord = (lines) => { const tram = lines.some((x) => RT.lines[x].mode === "tram"), train = lines.some((x) => RT.lines[x].mode !== "tram"); return tram && train ? "Trains and trams" : tram ? "Trams" : "Trains"; };
   const ends = (line) => { const l = RT.lines[line], s = l.stations.filter((x) => !l.weekendOnly.includes(x) && !l.rushOnly.includes(x)); return [s[0], s[s.length - 1]].map((x) => RT.stations[x].name); };
 
   /* Replaces only the items that changed, so that focus and scrolling stay where they are. */
@@ -77,7 +78,7 @@
       ["Expected end", n.simulated ? "Not known yet" : n.to ? date(n.to) : "Not known yet"],
       ["Cause", esc(n.cause || "")],
       [n.simulated ? "Near" : "Stations", n.stations.map(RT.stationLink).join(", ")],
-      ["Affects", n.simulated ? (n.skip ? `All trains that call at ${esc(RT.stations[loc].name)}` : n.slow ? `${n.lines.every((x) => RT.lines[x].mode === "tram") ? "Trams" : "Trains"} on ${n.lines.map(RT.lineName).join(", ")} run slower through ${esc(RT.stations[loc].name)}` : n.hold ? `${n.lines.every((x) => RT.lines[x].mode === "tram") ? "Trams" : "Trains"} on ${n.lines.map(RT.lineName).join(", ")}, in both directions` : `${RT.lines[line].mode === "tram" ? "Tram" : "Train"} ${n.train}, and ${VEHICLE[l.mode]} behind it`) : ""],
+      ["Affects", n.simulated ? (n.skip ? `All trains that call at ${esc(RT.stations[loc].name)}` : n.slow ? `${vehicleWord(n.lines)} on ${n.lines.map(RT.lineName).join(", ")} run slower through ${esc(RT.stations[loc].name)}` : n.hold ? `${vehicleWord(n.lines)} on ${n.lines.map(RT.lineName).join(", ")}, in both directions` : `${RT.lines[line].mode === "tram" ? "Tram" : "Train"} ${n.train}, and ${VEHICLE[l.mode]} behind it`) : ""],
       ["Other lines", others.length ? `${badges(others)} also ${others.length === 1 ? "stops" : "stop"} at ${esc(RT.stations[loc].name)}` : ""],
     ].filter((f) => f[1]);
     return `<article class="alert item ${esc(n.severity)}" id="${esc(n.id)}" tabindex="-1">
@@ -102,7 +103,7 @@
 
   function ended(n, sec) {
     return `<div class="ended item" id="${esc(n.id)}" tabindex="-1"><span class="span">${RT.hm(n.from)} &ndash; ${RT.hm(n.to)}</span><span class="badges">${n.lines.map((line) => RT.badge(line, { link: true })).join("")}</span>
-      <span class="text">${n.skip ? `Trains skipped ${esc(RT.stations[n.stations[0]].name)}. ` : n.slow ? `${n.lines.every((x) => RT.lines[x].mode === "tram") ? "Trams" : "Trains"} ran slower near ${esc(RT.stations[n.stations[0]].name)}. ` : `About ${n.minutes} minutes late near ${esc(RT.stations[n.stations[0]].name)}. `}${n.cause ? `Cause: ${esc(n.cause.toLowerCase())}.` : ""}</span></div>`;
+      <span class="text">${n.skip ? `${vehicleWord(n.lines)} skipped ${esc(RT.stations[n.stations[0]].name)}. ` : n.slow ? `${vehicleWord(n.lines)} ran slower near ${esc(RT.stations[n.stations[0]].name)}. ` : `About ${n.minutes} minutes late near ${esc(RT.stations[n.stations[0]].name)}. `}${n.cause ? `Cause: ${esc(n.cause.toLowerCase())}.` : ""}</span></div>`;
   }
 
   const TICK = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1d7a46"/><path d="m6.5 12.5 3.6 3.6 7.4-8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
