@@ -163,7 +163,7 @@
     const cuts = {};
     for (const w of works) {
       if (!w.last) continue;
-      if (day === "2026-12-31" && w.id === "t1-overhead-wire") continue;
+      if (day === "2026-12-31" && w.lines.includes("T1") && w.last) continue;
       const sec = lastSeconds(w.last);
       for (const line of w.lines) if (cuts[line] == null || sec < cuts[line]) cuts[line] = sec;
     }

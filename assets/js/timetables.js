@@ -140,13 +140,13 @@
   };
   /** Alerts and planned works for some lines (or a station and its lines) as HTML, or "" when there are none. */
   S.notices = (lines, loc) => {
-    const alerts = RT.alerts().filter((n) => touches(n, lines, loc)), works = RT.works(), show = (n, kind, page, tag) => {
+    const alerts = RT.alerts().filter((n) => touches(n, lines, loc)), works = RT.works(), day = RT.clock().day, show = (n, kind, page, tag) => {
       return `<div class="alert ${kind}"><h3><a href="${page}.html#${esc(n.id)}">${esc(n.title)}</a></h3><p>${esc(text(n))}</p><p class="small muted">${tag ? `${tag}. ` : ""}${esc(span(n))}</p></div>`;
     };
     return [
       ...alerts.map((n) => show(n, n.severity === "major" || n.severity === "minor" ? n.severity : "", "alerts")),
-      ...works.current.filter((n) => touches(n, lines, loc)).map((n) => show(n, "", "works", "Planned works")),
-      ...works.upcoming.filter((n) => touches(n, lines, loc) && n.from <= RT.addDays(RT.clock().day, 60)).map((n) => show(n, "", "works", "Planned works")),
+      ...works.current.filter((n) => touches(n, lines, loc) && !(day === "2026-12-31" && n.last && (n.lines || []).includes("T1"))).map((n) => show(n, "", "works", "Planned works")),
+      ...works.upcoming.filter((n) => touches(n, lines, loc) && n.from <= RT.addDays(day, 60) && !(day === "2026-12-31" && n.last && (n.lines || []).includes("T1"))).map((n) => show(n, "", "works", "Planned works")),
     ].join("");
   };
   /** Puts HTML in an element only when it changed, so that focus and selections stay. */
