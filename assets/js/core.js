@@ -311,13 +311,13 @@
   RT.simulatesDelays = () => { try { return localStorage.getItem("rt-delays") !== "off"; } catch { return true; } };
   RT.setSimulatesDelays = (on) => { try { localStorage.setItem("rt-delays", on ? "on" : "off"); } catch { /* private mode */ } };
   const CAUSES = {
-    metro: ["signal failure", "train door fault", "points failure", "obstruction on the track", "medical emergency", "security incident", "security incident on board"],
-    tram: ["road traffic on the tracks", "badly parked vehicle", "tram fault", "collision with a car", "security incident", "security incident on board"],
-    rail: ["signal failure", "broken-down train", "level crossing fault", "security incident", "security incident on board"],
-    shuttle: ["signal failure", "train door fault", "points failure", "security incident", "security incident on board"],
+    metro: ["signal failure", "train door fault", "points failure", "obstruction on the track", "medical emergency", "security incident", "security incident on board", "power failure", "trespasser on the track", "passenger alarm"],
+    tram: ["road traffic on the tracks", "badly parked vehicle", "tram fault", "collision with a car", "security incident", "security incident on board", "overhead wire fault", "trespasser on the track", "passenger alarm"],
+    rail: ["signal failure", "broken-down train", "level crossing fault", "security incident", "security incident on board", "power failure", "trespasser on the track", "passenger alarm"],
+    shuttle: ["signal failure", "train door fault", "points failure", "security incident", "security incident on board", "power failure", "trespasser on the track", "passenger alarm"],
   };
   const TURNAROUND = 120, HEADWAY = 90;
-  const TRAIN_FAULT = new Set(["train door fault", "tram fault", "broken-down train", "security incident on board"]);
+  const TRAIN_FAULT = new Set(["train door fault", "tram fault", "broken-down train", "security incident on board", "passenger alarm"]);
   const SHARED = [
     { lines: ["M2", "M3", "M4"], stations: ["TRD", "RKD", "KW", "BPB", "BSM"] },
     { lines: ["M2", "M3"], stations: ["RCS", "WHP", "NOP", "GGH", "MKW", "DMP", "WSP", "BSL", "BGW", "SWP"] },
