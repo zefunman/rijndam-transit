@@ -78,29 +78,52 @@
   S.sectionTimes = (dir, section) => S.from(dir, dir.main.indexOf(section.a) < dir.main.indexOf(section.b) ? section.a : section.b).map((x) => x.t);
 
   const H = 3600;
-  S.PERIODS = [["Early morning", 4 * H, 7 * H], ["Morning rush", 7 * H, 9 * H], ["Midday", 9 * H, 15 * H], ["Afternoon rush", 15 * H, 19 * H], ["Evening", 19 * H, 20 * H], ["Late evening", 20 * H, 28 * H]];
   const BREAK = 75 * 60; // a longer gap means the line is not running
+  const down = (x) => Math.max(1, Math.floor((x + 10) / 60)), up = (x) => Math.max(1, Math.ceil((x - 10) / 60));
   /** Gaps in seconds -> {lo, hi, max} in minutes. lo and hi hold at least 75% of the gaps, max the longest one. */
   const spread = (gaps) => {
     const g = [...gaps].sort((a, b) => a - b), n = Math.max(1, Math.ceil(g.length * 0.75));
     let at = 0;
     for (let i = 0; i + n <= g.length; i++) if (g[i + n - 1] - g[i] < g[at + n - 1] - g[at] - 1) at = i;
-    const down = (x) => Math.max(1, Math.floor((x + 10) / 60)), up = (x) => Math.max(1, Math.ceil((x - 10) / 60));
     return { lo: down(g[at]), hi: Math.max(down(g[at]), up(g[at + n - 1])), max: up(g[g.length - 1]) };
   };
   const every = (r) => `Every ${r.lo === r.hi ? r.lo : `${r.lo}–${r.hi}`} min`;
-  /** How often trains leave between two times: {text, note}. */
-  S.frequency = (times, from, to, words) => {
-    const here = times.map((t, i) => i).filter((i) => times[i] >= from && times[i] < to);
-    if (!here.length) return { text: `No ${words[1]}`, note: "", none: true };
-    const gaps = times.slice(1).map((t, i) => ({ g: t - times[i], mid: (t + times[i]) / 2 })).filter((x) => x.g < BREAK && x.mid >= from && x.mid < to).map((x) => x.g);
-    const a = here[0], b = here[here.length - 1], starts = a === 0 || times[a] - times[a - 1] >= BREAK, ends = b === times.length - 1 || times[b + 1] - times[b] >= BREAK;
-    if (!gaps.length || here.length === 1) return { text: here.length === 1 ? `One ${words[0]}` : `${here.length} ${words[1]}`, note: `at ${here.map((i) => RT.hm(times[i])).join(", ")}` };
-    const r = spread(gaps), note = [];
-    if (starts) note.push(`from ${RT.hm(times[a])}`);
-    if (ends) note.push(`until ${RT.hm(times[b])}`);
-    if (r.max > r.hi) note.push(`${note.length ? "with " : ""}gaps of up to ${r.max} min`);
-    return { text: every(r), note: note.join(" ").replace(" with", ", with") };
+  const inWindows = (t, windows) => windows.some(([from, to]) => t >= from && t < to);
+  /** Rush hour and off-peak. Weekends and holidays have no rush-hour trains, so off-peak is the whole day. */
+  S.bands = () => RT.timetableKind === "weekend"
+    ? [{ title: "Rush hour", when: "No rush-hour trains", windows: [] }, { title: "Off-peak", when: "All day", windows: [[4 * H, 28 * H]] }]
+    : [
+      { title: "Rush hour", when: "07:00 – 09:00 and 15:00 – 19:00", windows: [[7 * H, 9 * H], [15 * H, 19 * H]] },
+      { title: "Off-peak", when: "Before 07:00, 09:00 – 15:00, and from 19:00", windows: [[4 * H, 7 * H], [9 * H, 15 * H], [19 * H, 28 * H]] },
+    ];
+  /** Shortest and longest wait of a direction, across every station it leaves from, including branches and trains that end early. */
+  S.bandFrequency = (dir, windows, words) => {
+    if (!windows.length) return { text: "No rush-hour trains", note: "", none: true };
+    const stations = [...new Set(dir.trips.flatMap((t) => S.calls(t).map((s) => s.loc)))];
+    let best = Infinity, worst = 0, served = 0, quiet = 0, thin = 0, most = 0;
+    const counts = [];
+    for (const loc of stations) {
+      const times = S.from(dir, loc).map((x) => x.t);
+      if (!times.length) continue;
+      const here = times.filter((t) => inWindows(t, windows)).length;
+      counts.push(here);
+      most = Math.max(most, here);
+      if (!here) { quiet++; continue; }
+      served++;
+      const gaps = [];
+      for (let i = 1; i < times.length; i++) {
+        const gap = times[i] - times[i - 1], mid = (times[i] + times[i - 1]) / 2;
+        if (gap < BREAK && inWindows(mid, windows)) gaps.push(gap);
+      }
+      if (!gaps.length) { thin++; continue; }
+      best = Math.min(best, ...gaps);
+      worst = Math.max(worst, ...gaps);
+    }
+    if (!served) return { text: `No ${words[1]}`, note: "", none: true };
+    if (best === Infinity) return { text: thin && served === thin ? `One ${words[0]}` : `No ${words[1]}`, note: "", none: true };
+    const lo = down(best), hi = Math.max(lo, up(worst));
+    const fewer = counts.some((n) => n > 0 && n < most * 0.5);
+    return { text: every({ lo, hi }), note: quiet ? "No trains at some stations" : fewer ? "Some stations have fewer trains" : "" };
   };
   /** How often trains run around this moment, over both directions of a section: {running, text}. */
   S.now = (line, section, sec) => {

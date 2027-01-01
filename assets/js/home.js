@@ -143,9 +143,10 @@
     $("dep-more").href = `stations.html?s=${station}`; $("dep-more").textContent = `All departures from ${name}`;
     if (!list.length) return paint($("departures"), `<p class="empty-state">There are no departures from ${esc(name)} in the next hours.</p>`);
     const rows = list.map((d) => {
-      const wait = d.expected - sec, late = d.delay >= 60;
-      const time = late ? `<span class="sr-only">Planned </span><span class="struck">${RT.hm(d.sched)}</span> <span class="sr-only">expected </span><b>${RT.hm(d.expected)}</b>` : RT.hm(d.sched);
-      return `<tr><td>${RT.badge(d.line)}</td><td class="dest">${esc(RT.stations[d.dest].name)}</td><td class="num">${d.track ? esc(d.track) : '<span aria-hidden="true">–</span><span class="sr-only">No platform number</span>'}</td><td class="time num">${time}${late || wait < 3600 ? `<span class="state ${late ? "late" : "ontime"}">${RT.delayText(d.delay)}</span>` : ""}</td><td class="in num">${wait < 45 ? "Now" : RT.duration(wait)}</td></tr>`;
+      const wait = d.expected - sec, late = !d.pending && d.delay >= 60;
+      const time = d.pending ? `<span class="sr-only">Planned </span><span class="struck">${RT.hm(d.sched)}</span> <span class="sr-only">expected </span><b>-</b>` : late ? `<span class="sr-only">Planned </span><span class="struck">${RT.hm(d.sched)}</span> <span class="sr-only">expected </span><b>${RT.hm(d.expected)}</b>` : RT.hm(d.sched);
+      const state = d.pending ? (d.delay >= 60 ? RT.delayText(d.delay) : "Delayed") : RT.delayText(d.delay);
+      return `<tr><td>${RT.badge(d.line)}</td><td class="dest">${esc(RT.stations[d.dest].name)}</td><td class="num">${d.track ? esc(d.track) : '<span aria-hidden="true">–</span><span class="sr-only">No platform number</span>'}</td><td class="time num">${time}${d.pending || late || wait < 3600 ? `<span class="state ${late || d.pending ? "late" : "ontime"}">${state}</span>` : ""}</td><td class="in num">${d.pending ? "-" : wait < 45 ? "Now" : RT.duration(wait)}</td></tr>`;
     });
     paint($("departures"), `<table class="dep-table"><caption class="sr-only">Next departures from ${esc(name)}</caption><thead><tr><th scope="col">Line</th><th scope="col">Destination</th><th scope="col">Platform</th><th scope="col">Time</th><th scope="col">Leaves in</th></tr></thead><tbody>${rows.join("")}</tbody></table>`);
   }

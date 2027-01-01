@@ -28,6 +28,7 @@
 .train-hit { fill: transparent; }
 .train-ring { fill: rgb(16 21 31 / .1); stroke: var(--ink); stroke-width: 2.5; display: none; } .train.is-chosen .train-ring { display: inline; }
 .train-late rect { fill: var(--major); stroke: #fff; stroke-width: 1.4; } .train-late text { fill: #fff; font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+.delay-halo { fill: rgb(240 132 12 / .34); stroke: rgb(214 104 0 / .8); stroke-width: 1.5; pointer-events: none; }
 
 .map-bar { display: flex; align-items: center; gap: var(--s3); padding: 6px 6px 6px var(--s3); border-top: 1px solid var(--line-soft); }
 .map-buttons { display: flex; gap: 6px; margin-left: auto; }

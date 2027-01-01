@@ -4,7 +4,7 @@ Plain HTML, CSS and JavaScript: no build step, no server and no libraries. Open 
 
 After a weekday timetable change, run `tools\make_pdfs.py` and then `tools\export_site.py`. That replaces `data/network.js`,
 `data/timetable.js` and the PDFs in `timetables/`. For the weekend timetable, run `tools\make_weekend.py`: it writes the combined PDFs, with weekday times and then weekend times, and `data/network-weekend.js` and `data/timetable-weekend.js`. It does not write an `.act` file. The current PDFs are effective 7 December 2026. The PDFs from 3 January 2027 are kept as well, and the Lines pages link to both.
-On Saturdays and Sundays the website uses the weekend timetable. Everything on the site follows from those files.
+On Saturdays, Sundays and Canadian public holidays the website uses the weekend timetable. Everything on the site follows from those files.
 If lines, stations or track changed as well, run `tools\make_system_map.py` after the export: it redraws the system map in
 `data/system-map.js`. A change of times only does not need it.
 

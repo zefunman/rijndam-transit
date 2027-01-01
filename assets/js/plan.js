@@ -64,13 +64,23 @@
     draw(true);
   }
 
-  /** The delay of a leg, known only for trains of today that leave within three hours. */
-  function delayOf(leg, live, now, end) { return live && leg.dep - now < 3 * 3600 ? RT.stopDelay(leg.trip, end ? leg.b : leg.a) : 0; }
+  /** The delay of a leg, known only for trains of today that leave within three hours. Null while that delay has not cleared. */
+  function delayOf(leg, live, now, end) {
+    if (!live || leg.dep - now >= 3 * 3600) return 0;
+    const k = end ? leg.b : leg.a;
+    return RT.pending(leg.trip, k, now) ? null : RT.stopDelay(leg.trip, k);
+  }
   /** Adds what is known now: expected times, and changes that will not work out. */
   function withDelays(o, today, now) {
     const live = o.day === today && o.shift === 0, late = o.legs.map((l) => delayOf(l, live, now, false)), arrive = o.legs.map((l) => delayOf(l, live, now, true));
-    const tight = o.transfers.map((t, i) => { const left = t.wait + late[i + 1] - arrive[i]; return { left, missed: left < 30, risky: left < t.need }; });
-    return { ...o, live, late, arrive, tight, expDep: o.dep + late[0], expArr: o.arr + arrive[arrive.length - 1] };
+    const tight = o.transfers.map((t, i) => {
+      if (late[i + 1] == null || arrive[i] == null) return { left: t.wait, missed: false, risky: false, pending: true };
+      const left = t.wait + late[i + 1] - arrive[i];
+      return { left, missed: left < 30, risky: left < t.need };
+    });
+    const depLate = late[0] == null ? RT.stopDelay(o.legs[0].trip, o.legs[0].a) : late[0];
+    const arrLate = arrive[arrive.length - 1] == null ? RT.stopDelay(o.legs[o.legs.length - 1].trip, o.legs[o.legs.length - 1].b) : arrive[arrive.length - 1];
+    return { ...o, live, late, arrive, tight, expDep: o.dep + depLate, expArr: o.arr + arrLate };
   }
 
   function find() {
@@ -84,7 +94,7 @@
   }
 
   /* ------------------------------------------------------------------ results */
-  const clockTime = (planned, late) => (late >= LATE ? `<span class="sr-only">Planned </span><s>${RT.hm(planned)}</s> <span class="sr-only">expected </span><b class="late">${RT.hm(planned + late)}</b>` : `<b>${RT.hm(planned)}</b>`);
+  const clockTime = (planned, late) => (late == null ? `<span class="sr-only">Planned </span><s>${RT.hm(planned)}</s> <span class="sr-only">expected </span><b>-</b>` : late >= LATE ? `<span class="sr-only">Planned </span><s>${RT.hm(planned)}</s> <span class="sr-only">expected </span><b class="late">${RT.hm(planned + late)}</b>` : `<b>${RT.hm(planned)}</b>`);
   const track = (t) => (t ? `Platform ${esc(t)}` : "");
   /** The calendar date a time falls on, when it is not the date asked for. */
   function dateMark(r, sec) {
@@ -96,6 +106,7 @@
     if (!o.live) return "";
     if (o.tight.some((t) => t.missed)) return '<span class="pill major">Change missed</span>';
     if (o.tight.some((t) => t.risky)) return '<span class="pill minor">Tight change</span>';
+    if (o.late.some((n) => n == null) || o.arrive.some((n) => n == null)) return '<span class="pill minor">Delayed</span>';
     const worst = Math.max(...o.late);
     return worst >= LATE ? `<span class="pill minor">${RT.delayText(worst)}</span>` : '<span class="pill good">On time</span>';
   }
@@ -106,18 +117,18 @@
     return `<li class="leg" style="--line:${RT.lines[l.line].color}">
       <div class="leg-end"><span class="t num">${clockTime(l.dep, late)}</span><span class="stop">${RT.stationLink(l.from)}</span><span class="track">${track(l.track)}</span></div>
       <div class="leg-ride">${RT.badge(l.line, { link: true })} <strong>towards ${esc(name(l.dest))}</strong>
-        ${n ? `<details data-leg="${l.trip.id}"><summary>${ride}</summary><ul>${between.map((s) => `<li><span class="num">${RT.hm(s.dep + (l.dep - l.trip.stops[l.a].dep) + (late >= LATE ? late : 0))}</span> ${esc(name(s.loc))}</li>`).join("")}</ul></details>` : `<p class="muted">${ride}</p>`}</div>
+        ${n ? `<details data-leg="${l.trip.id}"><summary>${ride}</summary><ul>${between.map((s) => `<li><span class="num">${late == null ? "-" : RT.hm(s.dep + (l.dep - l.trip.stops[l.a].dep) + (late >= LATE ? late : 0))}</span> ${esc(name(s.loc))}</li>`).join("")}</ul></details>` : `<p class="muted">${ride}</p>`}</div>
       <div class="leg-end"><span class="t num">${clockTime(l.arr, arrive)}</span><span class="stop">${RT.stationLink(l.to)}</span><span class="track">${track(l.arrTrack)}</span></div></li>`;
   }
   const STOPWATCH = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="11.5" r="6.6"/><path d="M8 1.8h4M10 1.8v3M10 11.5V8M15.2 5.4l1.2 1.2"/></g></svg>';
   function changeHtml(t, tight) {
-    const text = tight.missed ? "Change will probably be missed. Take a later option." : `${tight.left < 60 ? "&lt; 1" : Math.floor(tight.left / 60)} min<span class="sr-only"> to change</span>${tight.risky ? `<span class="tight">Tight, allow about ${Math.ceil(t.need / 60)} min</span>` : ""}`;
+    const text = tight.pending ? "Change time not known yet." : tight.missed ? "Change will probably be missed. Take a later option." : `${tight.left < 60 ? "&lt; 1" : Math.floor(tight.left / 60)} min<span class="sr-only"> to change</span>${tight.risky ? `<span class="tight">Tight, allow about ${Math.ceil(t.need / 60)} min</span>` : ""}`;
     return `<li class="change${tight.missed ? " is-missed" : tight.risky ? " is-risky" : ""}">${STOPWATCH}<span>${text}</span></li>`;
   }
 
   function optionNode(o, r) {
     const isOpen = open.has(o.id), leaves = o.expDep - r.now, mark = dateMark(r, o.dep), end = o.late.length - 1;
-    const soon = o.live && leaves < 3600 ? (leaves < 45 ? "Leaves now" : `Leaves in ${RT.duration(leaves)}`) : "";
+    const soon = o.live && o.late[0] == null ? "Departure time not known yet" : o.live && leaves < 3600 ? (leaves < 45 ? "Leaves now" : `Leaves in ${RT.duration(leaves)}`) : "";
     const chain = o.legs.map((l) => RT.badge(l.line)).join('<svg class="then" viewBox="0 0 8 12" width="6" height="9" aria-hidden="true"><path d="m2 2 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>');
     const node = el("li.card.option", { "data-id": o.id });
     node.innerHTML = `<button class="option-head" type="button" aria-expanded="${isOpen}" aria-controls="o-${o.id}">
@@ -187,7 +198,7 @@
     for (const d of result.querySelectorAll("details")) if (unfolded.has(`${d.closest(".option").dataset.id} ${d.dataset.leg}`)) d.open = true;
     if (focus) { const c = focus[1] ? result.querySelector(`.option[data-id="${focus[0]}"]`) : $(focus[0]), n = focus[1] && c ? c.querySelector(`.${focus[1]}`) || c.querySelector(".option-head") : c; if (n) n.focus({ preventScroll: true }); }
     notes(r);
-    if (fresh) $("say").textContent = `${r.options.length} options from ${name(asked.from)} to ${name(asked.to)}. The first leaves at ${RT.hm(r.options[0].expDep)}.`;
+    if (fresh) $("say").textContent = `${r.options.length} options from ${name(asked.from)} to ${name(asked.to)}. ${r.options[0].late[0] == null ? "The first departure time is not known yet." : `The first leaves at ${RT.hm(r.options[0].expDep)}.`}`;
   }
 
   addEventListener("popstate", readAddress);

@@ -109,10 +109,12 @@
         body.parentElement.hidden = !list.length; none.hidden = !!list.length;
         if (!list.length) { S.put(none, "No trains running."); return; }
         S.put(body, list.map((d) => {
-          const late = d.delay >= 60;
-          return `<tr><td class="st-time num">${late ? `<span class="struck"><span class="sr-only">Planned </span>${RT.hm(d.sched)}</span> <strong><span class="sr-only">expected </span>${RT.hm(d.expected)}</strong>` : `<strong>${RT.hm(d.sched)}</strong>`}</td>
+          const late = !d.pending && d.delay >= 60;
+          const time = d.pending ? `<span class="struck"><span class="sr-only">Planned </span>${RT.hm(d.sched)}</span> <strong><span class="sr-only">expected </span>-</strong>` : late ? `<span class="struck"><span class="sr-only">Planned </span>${RT.hm(d.sched)}</span> <strong><span class="sr-only">expected </span>${RT.hm(d.expected)}</strong>` : `<strong>${RT.hm(d.sched)}</strong>`;
+          const status = d.pending ? (d.delay >= 60 ? RT.delayText(d.delay) : "Delayed") : RT.delayText(d.delay);
+          return `<tr><td class="st-time num">${time}</td>
             <td class="st-line">${RT.badge(d.line)}</td><td class="st-dest">${esc(name(d.dest))}</td><td class="st-track">${d.track ? `<span class="st-word">Platform </span>${esc(d.track)}` : `<span class="st-dash" aria-hidden="true">–</span><span class="sr-only">not announced</span>`}</td>
-            <td class="st-train muted"><span class="st-word">${esc(g.words[0])} </span>${esc(d.trip.no)}</td><td class="st-status"><span class="${late ? "late" : "ontime"}">${RT.delayText(d.delay)}</span></td><td class="st-in num">${inDays(d.expected - sec)}</td></tr>`;
+            <td class="st-train muted"><span class="st-word">${esc(g.words[0])} </span>${esc(d.trip.no)}</td><td class="st-status"><span class="${late || d.pending ? "late" : "ontime"}">${status}</span></td><td class="st-in num">${d.pending ? "-" : inDays(d.expected - sec)}</td></tr>`;
         }).join(""));
       });
       more.hidden = !full || limit >= 40;

@@ -6,15 +6,46 @@
  * it is reset from the bar at the top (or with ?now=reset).
  *
  * DELAYS are simulated: RT.incidents(day) makes up the same few disruptions for everyone from the date, and
- * RT.delay(trip, sec) gives the delay of a train at a moment. Use these everywhere, so that pages agree.
+ * RT.delay(trip, sec) gives the delay a train has built up by that moment. It grows until the delay clears.
+ * RT.pending(trip, k, sec) is true while the expected time of stop k is still unknown. Use these everywhere, so that pages agree.
  */
 (function () {
   "use strict";
   const NET = window.RT_NETWORK, TT = window.RT_TIMETABLE;
   const DAY = 86400, TURN = 4 * 3600, DWELL = 20;
   const RT = (window.RT = { net: NET, lines: NET.lines, stations: NET.stations, modes: NET.modes, maps: NET.maps, info: NET.timetable });
-  /** Saturday and Sunday use the weekend timetable. The service day runs until 04:00, so Sunday night is still Sunday. */
-  RT.weekendDay = (key) => { const [y, m, d] = key.split("-").map(Number); const w = new Date(y, m - 1, d, 12).getDay(); return w === 0 || w === 6; };
+  /** Saturday, Sunday and Canadian public holidays use the weekend timetable.
+   *  The service day runs until 04:00, so the night after a holiday is still that holiday.
+   *  A fixed holiday that falls on a weekend is also kept on the next weekday that is not already a holiday. */
+  const holidayCache = {};
+  const easterSunday = (y) => {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1, 12);
+  };
+  const holidaysIn = (y) => {
+    if (holidayCache[y]) return holidayCache[y];
+    const days = new Set(), add = (date) => days.add(RT.dateKey(date));
+    const easter = easterSunday(y), goodFriday = new Date(easter), easterMonday = new Date(easter);
+    goodFriday.setDate(easter.getDate() - 2); easterMonday.setDate(easter.getDate() + 1);
+    const victoria = new Date(y, 4, 24, 12); victoria.setDate(24 - ((victoria.getDay() + 6) % 7));
+    const labour = new Date(y, 8, 1, 12); labour.setDate(1 + ((8 - labour.getDay()) % 7));
+    const thanks = new Date(y, 9, 1, 12); thanks.setDate(1 + ((8 - thanks.getDay()) % 7) + 7);
+    for (const date of [goodFriday, easterMonday, victoria, labour, thanks]) add(date);
+    for (const [month, day] of [[1, 1], [7, 1], [9, 30], [11, 11], [12, 25], [12, 26]]) {
+      const date = new Date(y, month - 1, day, 12);
+      add(date);
+      if (date.getDay() === 0 || date.getDay() === 6) {
+        const observed = new Date(date);
+        do { observed.setDate(observed.getDate() + 1); } while (observed.getDay() === 0 || observed.getDay() === 6 || days.has(RT.dateKey(observed)));
+        add(observed);
+      }
+    }
+    return (holidayCache[y] = days);
+  };
+  RT.holiday = (key) => holidaysIn(+key.slice(0, 4)).has(key);
+  RT.weekendDay = (key) => { const [y, m, d] = key.split("-").map(Number); const w = new Date(y, m - 1, d, 12).getDay(); return w === 0 || w === 6 || RT.holiday(key); };
 
   /* ------------------------------------------------------------------ time */
   const store = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -344,9 +375,11 @@
       if (options.dest && e.trip.dest !== options.dest) continue;
       const runStop = live && !shift ? RT.run(e.trip).find((s) => s.loc === loc) : null;
       if (live && !shift && (RT.cancelled(e.trip) || (runStop && !runStop.calls))) continue;
-      const delay = live && !shift ? RT.stopDelay(e.trip, e.k) : 0;
-      if (sched + delay < sec) continue;
-      out.push({ trip: e.trip, line: e.trip.line, dest: e.trip.dest, k: e.k, track: (runStop && runStop.track) || e.stop.track, sched, expected: sched + delay, delay, day });
+      const stopDelay = live && !shift ? RT.stopDelay(e.trip, e.k) : 0;
+      if (sched + stopDelay < sec) continue;
+      const pending = live && !shift && RT.pending(e.trip, e.k, sec);
+      const delay = pending ? RT.delay(e.trip, sec) : stopDelay;
+      out.push({ trip: e.trip, line: e.trip.line, dest: e.trip.dest, k: e.k, track: (runStop && runStop.track) || e.stop.track, sched, expected: sched + stopDelay, delay, pending, day });
     }
     return out.sort((a, b) => a.expected - b.expected).slice(0, options.limit ?? 10);
   };
@@ -512,8 +545,15 @@
             const wait = clear - s.stops[k].dep;
             if (wait > 0) { s.stops[k].dep = clear; shiftStops(s.stops, k + 1, wait); }
           } else if (k > 0 && s.stops[k - 1].dep <= inc.from) {
-            const wait = clear - s.stops[k].arr;
-            if (wait > 0) { s.stops[k].arr = clear; if (s.stops[k].dep < clear) s.stops[k].dep = clear; shiftStops(s.stops, k + 1, Math.max(0, wait - (s.trip.stops[k].dep - s.trip.stops[k].arr))); }
+            // Already on the way: arrive on the normal run, then wait at this station until the line clears.
+            if (s.stops[k].arr < clear) {
+              const leave = Math.max(s.stops[k].dep, clear), extra = leave - s.stops[k].dep;
+              if (extra > 0) {
+                s.stops[k].dep = leave;
+                if (k === s.stops.length - 1) s.stops[k].arr = Math.max(s.stops[k].arr, leave);
+                else shiftStops(s.stops, k + 1, extra);
+              }
+            }
           } else if (k > 0) {
             const hold = clear - s.stops[k - 1].dep;
             if (hold > 0) { s.stops[k - 1].dep += hold; shiftStops(s.stops, k, hold); }
@@ -703,14 +743,35 @@
     const actual = k === trip.stops.length - 1 ? Math.max(late.arr, late.dep) : late.dep;
     return Math.max(0, actual - planned);
   };
-  /** Delay in seconds of a trip at a moment of the current service day. */
+  /** Delay in seconds a trip has built up by `sec`. It grows while the train is held, and stays put once that delay has cleared. */
   RT.delay = (trip, sec) => {
     if (!RT.simulatesDelays() || RT.cancelled(trip)) return 0;
-    const stops = RT.run(trip);
+    const run = RT.run(trip), plan = trip.stops;
     let i = 0;
-    while (i < stops.length - 1 && stops[i + 1].arr <= sec) i++;
-    const planned = trip.stops[i], late = stops[i];
-    return Math.max(0, Math.round((sec <= late.dep ? late.dep : late.arr) - (sec <= late.dep ? planned.dep : planned.arr)));
+    while (i < run.length - 1 && run[i + 1].arr <= sec) i++;
+    if (i === run.length - 1) return Math.max(0, Math.round(run[i].arr - plan[i].arr));
+    if (sec <= run[i].dep) {
+      const plannedDwell = Math.max(0, plan[i].dep - plan[i].arr), held = run[i].dep - run[i].arr > plannedDwell + 1;
+      // A normal stop after a delay that has already happened: the wait is the usual dwell, so the delay stays at the arrival delay.
+      if (!held && sec >= run[i].arr) return Math.max(0, Math.round(run[i].arr - plan[i].arr));
+      if (sec <= plan[i].arr) return 0;
+      if (sec <= plan[i].dep) return Math.max(0, Math.round(Math.min(sec, run[i].arr) - plan[i].arr));
+      return Math.max(0, Math.round(sec - plan[i].dep));
+    }
+    const frac = Math.min(1, (sec - run[i].dep) / Math.max(1, run[i + 1].arr - run[i].dep));
+    const plannedAt = plan[i].dep + frac * (plan[i + 1].arr - plan[i].dep);
+    return Math.max(0, Math.round(sec - plannedAt));
+  };
+  /** True when stop k is late and that delay has not finished, so the expected time is not known yet.
+   *  Once the line's delay incident has cleared, the expected times are shown again, including later trains that are still late. */
+  RT.pending = (trip, k, sec) => {
+    if (!RT.simulatesDelays() || RT.cancelled(trip) || !trip.stops[k]) return false;
+    const run = RT.run(trip), last = k === trip.stops.length - 1;
+    const planned = last ? trip.stops[k].arr : trip.stops[k].dep, actual = last ? run[k].arr : run[k].dep;
+    if (actual <= planned + 1 || actual <= sec) return false;
+    const day = serviceDay || RT.clock().day;
+    if (!RT.incidents(day).some((inc) => inc.lines.includes(trip.line) && inc.from <= sec && sec <= inc.to)) return false;
+    return RT.delay(trip, sec) + 1 < actual - planned;
   };
   /** "On time", "3 min late" */
   RT.delayText = (delay) => (delay < 60 ? "On time" : `${Math.floor(delay / 60)} min late`);
