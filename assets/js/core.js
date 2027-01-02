@@ -514,23 +514,61 @@
       const held = new Map(state.map((s) => [s.trip.id, s.stops[s.stops.length - 1].arr]));
       if (baseline) for (const s of state) if (s.trip.line === "A") { s.cancelled = false; s.stops = baseline.get(s.trip.id).map((q) => ({ ...q })); }
       for (const seq of Object.values(trains)) {
+        if (seq[0].trip.line !== "A") continue;
         seq.sort((a, b) => a.trip.start - b.trip.start);
         for (let i = 1; i < seq.length; i++) {
           if (seq[i].cancelled) continue;
           let prev = i - 1; while (prev >= 0 && seq[prev].cancelled) prev--;
           if (prev < 0) continue;
-          const heldArr = held.get(seq[prev].trip.id), liveArr = seq[prev].stops[seq[prev].stops.length - 1].arr;
-          const arrived = seq[i].trip.line === "A" ? Math.max(heldArr, liveArr) : liveArr, sched = seq[i].trip.start;
+          const arrived = Math.max(held.get(seq[prev].trip.id), seq[prev].stops[seq[prev].stops.length - 1].arr), sched = seq[i].trip.start;
           if (arrived <= seq[prev].trip.end) continue;
-          // The shuttle is automatic, so a late train only needs one minute before the next trip.
-          const layover = sched - seq[prev].trip.end;
-          const turn = seq[i].trip.line === "A" ? SHUTTLE_TURNAROUND : TURNAROUND;
-          const ready = arrived + (seq[i].trip.line === "A" || layover <= 0 ? turn : Math.min(turn, layover)), later = seq[i + 1];
+          const ready = arrived + SHUTTLE_TURNAROUND, later = seq[i + 1];
           if (later && ready > later.trip.start) { seq[i].cancelled = true; continue; }
-          // A trip more than 8 minutes late is dropped when this train can still start the next departure on time.
           if (later && ready - sched > 8 * 60 && ready <= later.trip.start) { seq[i].cancelled = true; continue; }
           const dep = Math.max(sched, ready), delta = dep - seq[i].stops[0].dep;
           if (delta > 0) shiftStops(seq[i].stops, 0, delta);
+        }
+      }
+      // Other lines keep the scheduled connection when that train is no more than 10 minutes late.
+      // A later train is used only when the scheduled train is further behind, and a departure more than 10 minutes behind is dropped so the train can take a later one.
+      if (!baseline) return;
+      const place = (s, startDelay) => {
+        const base = baseline.get(s.trip.id);
+        s.cancelled = false;
+        s.stops = s.trip.stops.map((stop, k) => {
+          const src = base[k], incidentDelay = Math.max(0, src.arr - stop.arr, src.dep - stop.dep);
+          const extra = Math.max(0, startDelay - incidentDelay);
+          return { ...src, arr: src.arr + extra, dep: src.dep + extra };
+        });
+      };
+      for (const line of new Set(state.map((s) => s.trip.line))) {
+        if (line === "A") continue;
+        const lineState = state.filter((s) => s.trip.line === line).sort((a, b) => a.trip.start - b.trip.start || a.trip.id - b.trip.id);
+        const introduced = new Set(), pool = [], previous = new Map();
+        for (const s of lineState) {
+          const before = lineState.filter((q) => q.trip.no === s.trip.no && q.trip.end <= s.trip.start && q.trip.dest === s.trip.origin).sort((a, b) => b.trip.end - a.trip.end)[0];
+          if (before) previous.set(s.trip.id, before.trip.id);
+        }
+        for (const s of lineState) {
+          if (!introduced.has(s.trip.no)) {
+            introduced.add(s.trip.no);
+          } else {
+            const here = pool.filter((t) => t.loc === s.trip.origin).sort((a, b) => a.ready - b.ready || a.id - b.id);
+            const scheduled = here.find((t) => t.id === previous.get(s.trip.id));
+            const reserved = here.filter((t) => lineState.some((q) => q.trip.start > s.trip.start && previous.get(q.trip.id) === t.id));
+            let train = scheduled && scheduled.ready - s.trip.start <= 10 * 60 ? scheduled : here.find((t) => !reserved.includes(t));
+            if (!train) {
+              const prev = lineState.find((q) => q.trip.id === previous.get(s.trip.id));
+              // The inbound trip ran, but that train already left on another departure. Keep this published run and leave the waiting trains for their own departures.
+              if (prev && !prev.cancelled) { place(s, 0); pool.push({ id: s.trip.id, loc: s.trip.dest, ready: s.stops[s.stops.length - 1].arr + TURNAROUND }); continue; }
+              s.cancelled = true; continue;
+            }
+            // A departure more than 10 minutes behind is dropped so this train can take a later one on time. The later departure still runs.
+            if (train.ready - s.trip.start > 10 * 60 && lineState.some((q) => q.trip.origin === s.trip.origin && q.trip.start > s.trip.start)) { s.cancelled = true; continue; }
+            pool.splice(pool.indexOf(train), 1);
+            place(s, Math.max(0, train.ready - s.trip.start));
+          }
+          pool.push({ id: s.trip.id, loc: s.trip.dest, ready: s.stops[s.stops.length - 1].arr + TURNAROUND });
         }
       }
     };
